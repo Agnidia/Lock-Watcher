@@ -138,6 +138,52 @@ final class AlertInboxTests: XCTestCase {
         ])
     }
 
+    func testNoEntitlementIsFree() {
+        let resolved = ProStatus.resolve([], now: Date())
+        XCTAssertNil(resolved.productId)
+        XCTAssertEqual(resolved.status, .free)
+    }
+
+    func testLifetimeWinsOverASubscription() {
+        let now = Date()
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.year, expirationDate: now.addingTimeInterval(3600), willAutoRenew: true),
+            ProEntitlementSnapshot(productId: ProProduct.lifetime, expirationDate: nil, willAutoRenew: true)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.lifetime)
+        XCTAssertEqual(resolved.status, .lifetime)
+    }
+
+    func testAutoRenewingSubscriptionShowsItsRenewalDate() {
+        let now = Date()
+        let renewal = now.addingTimeInterval(3600)
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.year, expirationDate: renewal, willAutoRenew: true)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.year)
+        XCTAssertEqual(resolved.status, .renewing(renewal))
+    }
+
+    func testCancelledSubscriptionStaysProUntilItExpires() {
+        let now = Date()
+        let expiry = now.addingTimeInterval(3600)
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.month, expirationDate: expiry, willAutoRenew: false)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.month)
+        XCTAssertEqual(resolved.status, .cancelled(expiry))
+    }
+
+    func testExpiredSubscriptionIsIgnored() {
+        let now = Date()
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.year, expirationDate: now.addingTimeInterval(-1), willAutoRenew: false),
+            ProEntitlementSnapshot(productId: ProProduct.month, expirationDate: now.addingTimeInterval(3600), willAutoRenew: true)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.month)
+        XCTAssertEqual(resolved.status, .renewing(now.addingTimeInterval(3600)))
+    }
+
     func testEveryMacTriggerHasAnIconAndAName() {
         XCTAssertEqual(AlertTrigger.allCases.count, 11)
         XCTAssertEqual(Set(AlertTrigger.allCases.map(\.symbol)).count, 11)
