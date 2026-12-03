@@ -1053,6 +1053,22 @@
         }
       }
     },
+    "ProExpiresLabel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expires"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Закінчується"
+          }
+        }
+      }
+    },
     "ProIncluded" : {
       "localizations" : {
         "en" : {
@@ -1213,6 +1229,22 @@
         }
       }
     },
+    "ProRenewsLabel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поновлення"
+          }
+        }
+      }
+    },
     "ProRestore" : {
       "localizations" : {
         "en" : {
@@ -1225,6 +1257,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Відновити покупки"
+          }
+        }
+      }
+    },
+    "ProRestoreFailed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not reach the App Store. Try again."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося з'єднатися з App Store. Спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "ProRestoreNotFound" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No purchases found for this Apple Account."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для цього Apple Account покупок не знайдено."
+          }
+        }
+      }
+    },
+    "ProRestored" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro restored."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro відновлено."
+          }
+        }
+      }
+    },
+    "ProRestoredCancelled %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro restored. Your plan ends on %@ and will not renew."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro відновлено. План закінчиться %@ і не поновиться."
+          }
+        }
+      }
+    },
+    "ProRestoredLifetime" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lifetime restored."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro Lifetime відновлено."
+          }
+        }
+      }
+    },
+    "ProRestoredRenews %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro restored. Your plan renews on %@."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro відновлено. План поновиться %@."
+          }
+        }
+      }
+    },
+    "ProRestoring" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring…"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відновлення…"
+          }
+        }
+      }
+    },
+    "ProResume" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume Subscription"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поновити підписку"
+          }
+        }
+      }
+    },
+    "ProResumeHint %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To keep Pro after %@, turn renewal back on."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб залишити Pro після %@, увімкніть поновлення знову."
+          }
+        }
+      }
+    },
+    "ProResumeHintPlain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To keep Pro, turn renewal back on."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Щоб залишити Pro, увімкніть поновлення знову."
           }
         }
       }
@@ -1337,6 +1529,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Економія %lld%%"
+          }
+        }
+      }
+    },
+    "ProStatusCancelled" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled, will not renew"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скасовано, не поновлюватиметься"
           }
         }
       }

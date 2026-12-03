@@ -44,9 +44,7 @@ struct ProView: View {
                         ProPurchaseBar(store: store)
                     }
                 }
-                ProFooter(termsURL: Self.termsURL, privacyURL: Self.privacyURL, isFree: !store.isPro) {
-                    Task { await store.restore() }
-                }
+                ProFooter(store: store, termsURL: Self.termsURL, privacyURL: Self.privacyURL)
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
@@ -59,6 +57,12 @@ struct ProView: View {
             }
         }
         .manageSubscriptionsSheet(isPresented: $isManagingSubscription)
+        // `Status.updates` can arrive late after a cancel in the sheet, so the closed sheet re-reads the plan itself.
+        .onChange(of: isManagingSubscription) { _, isOpen in
+            if !isOpen {
+                Task { await store.refreshAfterManaging() }
+            }
+        }
         .sensoryFeedback(.selection, trigger: store.selectedPlanID)
         .sensoryFeedback(.success, trigger: store.isPro) { wasPro, isPro in !wasPro && isPro }
         .task { await store.refresh() }
@@ -394,24 +398,82 @@ private struct ProActiveView: View {
                 HStack {
                     Text("ProStatusLabel")
                     Spacer()
-                    Text(isLifetime ? "ProStatusLifetime" : "ProStatusSubscribed")
+                    statusText
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+                if let row = dateRow {
+                    Divider()
+                    HStack {
+                        Text(row.label)
+                        Spacer()
+                        Text(row.date.formatted(date: .long, time: .omitted))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .font(.subheadline)
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color(.secondarySystemGroupedBackground)))
             .accessibilityElement(children: .combine)
-            if !isLifetime {
+            if isCancelled {
+                resumeHint
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                // A cancelled plan's main action is to renew again; the system sheet is where renewal is switched back on.
+                Button(action: manage) {
+                    Text("ProResume")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(ProTint.color)
+                .controlSize(.large)
+            } else if !isLifetime {
                 Button("ProManage", action: manage)
                     .buttonStyle(.bordered)
                     .controlSize(.large)
             }
-            Button("ProRestore") {
-                Task { await store.restore() }
+            VStack(spacing: 4) {
+                ProRestoreButton(store: store)
+                    .font(.subheadline)
+                ProRestoreMessage(store: store)
             }
-            .font(.subheadline)
-            .frame(minHeight: 44)
+        }
+    }
+    
+    private var isCancelled: Bool {
+        if case .cancelled = store.status {
+            true
+        } else {
+            false
+        }
+    }
+    
+    @ViewBuilder
+    private var resumeHint: some View {
+        if case .cancelled(let date?) = store.status {
+            Text("ProResumeHint \(date.formatted(date: .long, time: .omitted))")
+        } else {
+            Text("ProResumeHintPlain")
+        }
+    }
+    
+    @ViewBuilder
+    private var statusText: some View {
+        switch store.status {
+        case .lifetime: Text("ProStatusLifetime")
+        case .cancelled: Text("ProStatusCancelled")
+        case .renewing, .free: Text("ProStatusSubscribed")
+        }
+    }
+    
+    private var dateRow: (label: LocalizedStringKey, date: Date)? {
+        switch store.status {
+        case .renewing(let date?): ("ProRenewsLabel", date)
+        case .cancelled(let date?): ("ProExpiresLabel", date)
+        default: nil
         }
     }
     
@@ -428,11 +490,14 @@ private struct ProActiveView: View {
 // MARK: - Footer
 
 private struct ProFooter: View {
+    let store: ProStore
     let termsURL: URL?
     let privacyURL: URL?
+    
     /// Free accounts get the renewal note and the restore link; Pro accounts have Restore in their own card.
-    let isFree: Bool
-    let restore: () -> Void
+    private var isFree: Bool {
+        !store.isPro
+    }
     
     var body: some View {
         VStack(spacing: 4) {
@@ -447,14 +512,16 @@ private struct ProFooter: View {
                 VStack(spacing: 0) { links }
             }
             .font(.footnote)
+            if isFree {
+                ProRestoreMessage(store: store)
+            }
         }
     }
     
     @ViewBuilder
     private var links: some View {
         if isFree {
-            Button("ProRestore", action: restore)
-                .frame(minHeight: 44)
+            ProRestoreButton(store: store)
         }
         if let termsURL {
             Link("ProTerms", destination: termsURL)
@@ -467,6 +534,81 @@ private struct ProFooter: View {
     }
 }
 
+// MARK: - Restore
+
+/// The label turns into a spinner while `AppStore.sync()` runs, which can take seconds and may ask the user to sign in.
+private struct ProRestoreButton: View {
+    let store: ProStore
+    
+    var body: some View {
+        Button {
+            Task { await store.restore() }
+        } label: {
+            if store.isRestoring {
+                ProgressView()
+                    .accessibilityLabel(Text("ProRestoring"))
+            } else {
+                Text("ProRestore")
+            }
+        }
+        .disabled(store.isRestoring)
+        .frame(minHeight: 44)
+    }
+}
+
+/// Shows and announces the restore outcome, then clears it.
+///
+/// Only one instance is on screen at a time (footer when free, active card when Pro), so the outcome is announced once
+/// even when a restore turns a free account into Pro and the view switches.
+private struct ProRestoreMessage: View {
+    private static let visibleDuration: Duration = .seconds(6)
+    
+    let store: ProStore
+    
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    
+    var body: some View {
+        Group {
+            if let message {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(store.restoreResult == .failed ? Color(.systemRed) : Color.secondary)
+                    .multilineTextAlignment(.center)
+                    .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut, value: store.restoreResult)
+        .task(id: store.restoreResult) {
+            guard let message else { return }
+            AccessibilityNotification.Announcement(message).post()
+            try? await Task.sleep(for: Self.visibleDuration)
+            store.clearRestoreResult()
+        }
+    }
+    
+    private var message: String? {
+        switch store.restoreResult {
+        case .restored:
+            switch store.status {
+            case .lifetime:
+                String(localized: "ProRestoredLifetime")
+            case .renewing(let date?):
+                String(localized: "ProRestoredRenews \(date.formatted(date: .long, time: .omitted))")
+            case .cancelled(let date?):
+                String(localized: "ProRestoredCancelled \(date.formatted(date: .long, time: .omitted))")
+            default:
+                String(localized: "ProRestored")
+            }
+        case .notFound:
+            String(localized: "ProRestoreNotFound")
+        case .failed:
+            String(localized: "ProRestoreFailed")
+        case nil:
+            nil
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Free, offers") {
     ProView(store: PreviewModels.pro(active: false))
@@ -474,6 +616,10 @@ private struct ProFooter: View {
 
 #Preview("Pro active") {
     ProView(store: PreviewModels.pro(active: true))
+}
+
+#Preview("Pro cancelled") {
+    ProView(store: PreviewModels.pro(status: .cancelled(Date(timeIntervalSinceNow: 12 * 24 * 60 * 60))))
 }
 #endif
 
