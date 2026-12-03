@@ -62,12 +62,14 @@ final class AlertInboxTests: XCTestCase {
 
     func testCapKeepsNewestAlerts() {
         let sut = AlertInbox(store: InMemoryAlertStore())
+        let overflow = 30
+        let total = AlertInbox.capacity + overflow
 
-        sut.ingest((0 ..< 130).map { alert("\($0)", at: TimeInterval($0)) })
+        sut.ingest((0 ..< total).map { alert("\($0)", at: TimeInterval($0)) })
 
         XCTAssertEqual(sut.alerts.count, AlertInbox.capacity)
-        XCTAssertEqual(sut.alerts.first?.id, "129")
-        XCTAssertEqual(sut.alerts.last?.id, "30")
+        XCTAssertEqual(sut.alerts.first?.id, "\(total - 1)")
+        XCTAssertEqual(sut.alerts.last?.id, "\(overflow)")
     }
 
     func testFreeShowsOnlyTheNewestThreeAlerts() {
@@ -96,7 +98,7 @@ final class AlertInboxTests: XCTestCase {
         let store = InMemoryAlertStore()
         let sut = AlertInbox(store: store)
 
-        sut.ingest((0 ..< 130).map { alert("\($0)", at: TimeInterval($0)) })
+        sut.ingest((0 ..< AlertInbox.capacity + 30).map { alert("\($0)", at: TimeInterval($0)) })
         _ = sut.visibleAlerts(isPro: false)
 
         XCTAssertEqual(store.load().count, AlertInbox.capacity)
