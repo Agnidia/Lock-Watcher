@@ -24,6 +24,10 @@ enum PreviewModels {
         ProStore(fixtureIsPro: active, fixturePlans: active ? [] : CompanionFixture.proOffers.overrides.plans)
     }
     
+    static func pro(status: ProStatus) -> ProStore {
+        ProStore(fixtureIsPro: status != .free, fixtureStatus: status)
+    }
+    
     /// Unpaired is the denied state, which only appears after `start()`; the preview calls it in a `.task`.
     static func registration(paired: Bool) -> PushRegistrationModel {
         let model = PushRegistrationModel(registrar: StubRemoteNotificationRegistrar(isAuthorized: paired),

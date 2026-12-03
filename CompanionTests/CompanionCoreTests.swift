@@ -62,12 +62,14 @@ final class AlertInboxTests: XCTestCase {
 
     func testCapKeepsNewestAlerts() {
         let sut = AlertInbox(store: InMemoryAlertStore())
+        let overflow = 30
+        let total = AlertInbox.capacity + overflow
 
-        sut.ingest((0 ..< 130).map { alert("\($0)", at: TimeInterval($0)) })
+        sut.ingest((0 ..< total).map { alert("\($0)", at: TimeInterval($0)) })
 
         XCTAssertEqual(sut.alerts.count, AlertInbox.capacity)
-        XCTAssertEqual(sut.alerts.first?.id, "129")
-        XCTAssertEqual(sut.alerts.last?.id, "30")
+        XCTAssertEqual(sut.alerts.first?.id, "\(total - 1)")
+        XCTAssertEqual(sut.alerts.last?.id, "\(overflow)")
     }
 
     func testFreeShowsOnlyTheNewestThreeAlerts() {
@@ -96,7 +98,7 @@ final class AlertInboxTests: XCTestCase {
         let store = InMemoryAlertStore()
         let sut = AlertInbox(store: store)
 
-        sut.ingest((0 ..< 130).map { alert("\($0)", at: TimeInterval($0)) })
+        sut.ingest((0 ..< AlertInbox.capacity + 30).map { alert("\($0)", at: TimeInterval($0)) })
         _ = sut.visibleAlerts(isPro: false)
 
         XCTAssertEqual(store.load().count, AlertInbox.capacity)
@@ -136,6 +138,52 @@ final class AlertInboxTests: XCTestCase {
             "com.igrsoft.LockWatcher.pro.year",
             "com.igrsoft.LockWatcher.pro.lifetime"
         ])
+    }
+
+    func testNoEntitlementIsFree() {
+        let resolved = ProStatus.resolve([], now: Date())
+        XCTAssertNil(resolved.productId)
+        XCTAssertEqual(resolved.status, .free)
+    }
+
+    func testLifetimeWinsOverASubscription() {
+        let now = Date()
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.year, expirationDate: now.addingTimeInterval(3600), willAutoRenew: true),
+            ProEntitlementSnapshot(productId: ProProduct.lifetime, expirationDate: nil, willAutoRenew: true)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.lifetime)
+        XCTAssertEqual(resolved.status, .lifetime)
+    }
+
+    func testAutoRenewingSubscriptionShowsItsRenewalDate() {
+        let now = Date()
+        let renewal = now.addingTimeInterval(3600)
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.year, expirationDate: renewal, willAutoRenew: true)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.year)
+        XCTAssertEqual(resolved.status, .renewing(renewal))
+    }
+
+    func testCancelledSubscriptionStaysProUntilItExpires() {
+        let now = Date()
+        let expiry = now.addingTimeInterval(3600)
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.month, expirationDate: expiry, willAutoRenew: false)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.month)
+        XCTAssertEqual(resolved.status, .cancelled(expiry))
+    }
+
+    func testExpiredSubscriptionIsIgnored() {
+        let now = Date()
+        let resolved = ProStatus.resolve([
+            ProEntitlementSnapshot(productId: ProProduct.year, expirationDate: now.addingTimeInterval(-1), willAutoRenew: false),
+            ProEntitlementSnapshot(productId: ProProduct.month, expirationDate: now.addingTimeInterval(3600), willAutoRenew: true)
+        ], now: now)
+        XCTAssertEqual(resolved.productId, ProProduct.month)
+        XCTAssertEqual(resolved.status, .renewing(now.addingTimeInterval(3600)))
     }
 
     func testEveryMacTriggerHasAnIconAndAName() {

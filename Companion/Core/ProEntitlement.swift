@@ -35,6 +35,37 @@ enum ProPricing {
     }
 }
 
+/// One owned Pro product as StoreKit reports it; plain values so `ProStatus.resolve` runs without StoreKit.
+struct ProEntitlementSnapshot: Equatable {
+    let productId: String
+    /// Nil for the lifetime product.
+    let expirationDate: Date?
+    /// False after the user cancels; the subscription still runs until `expirationDate`.
+    let willAutoRenew: Bool
+}
+
+/// What the Pro tab shows about the owned plan.
+enum ProStatus: Equatable {
+    case free
+    case lifetime
+    /// The date is nil when only SKHelper's cached entitlement knows the product.
+    case renewing(Date?)
+    case cancelled(Date?)
+
+    /// Picks the longest owned plan; a subscription past its expiration date no longer counts.
+    static func resolve(_ entitlements: [ProEntitlementSnapshot], now: Date) -> (productId: String?, status: ProStatus) {
+        let current = entitlements.filter { ($0.expirationDate ?? .distantFuture) > now }
+        for id in [ProProduct.lifetime, ProProduct.year, ProProduct.month] {
+            guard let owned = current.first(where: { $0.productId == id }) else { continue }
+            if id == ProProduct.lifetime {
+                return (id, .lifetime)
+            }
+            return (id, owned.willAutoRenew ? .renewing(owned.expirationDate) : .cancelled(owned.expirationDate))
+        }
+        return (nil, .free)
+    }
+}
+
 /// What the views need to know about Pro, so tests can use a stub instead of StoreKit.
 @MainActor
 protocol ProEntitlementProviding: AnyObject {
