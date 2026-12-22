@@ -12,17 +12,17 @@ import XCTest
 final class ListenerTests: XCTestCase {
     var listener: MockListener!
     var dummyDTO: ThiefDto!
-
+    
     override func setUpWithError() throws {
         listener = MockListener()
         dummyDTO = ThiefDto(triggerType: .setup)
     }
-
+    
     override func tearDownWithError() throws {
         listener = nil
         dummyDTO = nil
     }
-
+    
     func testListenerNameEnums() {
         XCTAssertEqual(ListenerName.onWakeUpListener.rawValue, 0)
         XCTAssertEqual(ListenerName.onWrongPassword.rawValue, 1)
@@ -33,7 +33,7 @@ final class ListenerTests: XCTestCase {
         XCTAssertEqual(ListenerName.onGeofenceListener.rawValue, 6)
         XCTAssertEqual(ListenerName.onLockedInputListener.rawValue, 7)
         XCTAssertEqual(ListenerName.allCases.count, 8)
-
+        
         for name in ListenerName.allCases {
             switch name {
             case .onWakeUpListener:
@@ -55,51 +55,51 @@ final class ListenerTests: XCTestCase {
             }
         }
     }
-
+    
     func testStartListener() {
         XCTAssertFalse(listener.isRunning)
-
+        
         _ = listener.start()
-
+        
         XCTAssertTrue(listener.isRunning)
     }
-
+    
     func testStopListener() {
         _ = listener.start()
         XCTAssertTrue(listener.isRunning)
-
+        
         listener.stop()
-
+        
         XCTAssertFalse(listener.isRunning)
     }
-
+    
     func testListenerAction() async {
         listener.stubbedStartResult = (.onWakeUpListener, .onWakeUp)
-
+        
         let stream = listener.start()
-
+        
         // Directly await the first event from the stream
         var eventReceived = false
         for await _ in stream {
             eventReceived = true
             break
         }
-
+        
         XCTAssertTrue(eventReceived)
     }
-
+    
     func testListenerReceivesCorrectEvent() async {
         listener.stubbedStartResult = (.onWakeUpListener, .onWakeUp)
-
+        
         let stream = listener.start()
-
+        
         // Directly await the first event from the stream
         var receivedEvent: ListenerName?
         for await (name, _) in stream {
             receivedEvent = name
             break
         }
-
+        
         let expectedEvent = ListenerName.onWakeUpListener
         XCTAssertEqual(receivedEvent, expectedEvent)
     }

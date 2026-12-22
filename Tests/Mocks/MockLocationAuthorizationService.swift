@@ -16,14 +16,14 @@ final class MockLocationAuthorizationService: LocationAuthorizationProviding {
     var isRequestPending: Bool {
         !completions.isEmpty
     }
-
+    
     private var completions: [@MainActor (Bool) -> Void] = []
     private var observations: [LocationAuthorizationObservation] = []
-
+    
     init(status: CLAuthorizationStatus = .authorizedAlways) {
         authorizationStatus = status
     }
-
+    
     func requestAuthorization(completion: @escaping @MainActor (Bool) -> Void) {
         requestCount += 1
         if authorizationStatus == .notDetermined {
@@ -32,18 +32,18 @@ final class MockLocationAuthorizationService: LocationAuthorizationProviding {
             completion(authorizationStatus == .authorizedAlways)
         }
     }
-
+    
     func observeAuthorization(_ handler: @escaping @MainActor (CLAuthorizationStatus) -> Void) -> LocationAuthorizationObservation {
         let observation = LocationAuthorizationObservation(handler: handler)
         observations.append(observation)
         return observation
     }
-
+    
     func refreshAuthorization() {
         refreshCount += 1
         send(authorizationStatus)
     }
-
+    
     func send(_ status: CLAuthorizationStatus) {
         authorizationStatus = status
         for observation in observations {

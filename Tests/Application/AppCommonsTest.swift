@@ -27,24 +27,24 @@ final class CommonTests: XCTestCase {
         let closure: Commons.BoolClosure = { value in
             capturedBool = value
         }
-
+        
         closure(true)
-
+        
         XCTAssertEqual(capturedBool, true, "Expected BoolClosure to capture true.")
     }
-
+    
     func testStringClosure() {
         nonisolated(unsafe) var capturedString: String?
         let closure: Commons.StringClosure = { value in
             capturedString = value
         }
-
+        
         let testString = "Test"
         closure(testString)
-
+        
         XCTAssertEqual(capturedString, testString, "Expected StringClosure to capture provided string.")
     }
-
+    
     // MARK: - StateMode Tests
     
     func testStateModeAllCases() {

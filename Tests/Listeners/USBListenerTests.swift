@@ -18,9 +18,9 @@ final class USBListenerTests: XCTestCase {
     private let smbShare = VolumeFacts(isLocal: false, isInternal: nil, isRemovable: false, isEjectable: true, deviceProtocol: nil, deviceModel: nil)
     /// Values observed for an attached .dmg; URL keys alone would read it as removable.
     private let diskImage = VolumeFacts(isLocal: true, isInternal: nil, isRemovable: true, isEjectable: true, deviceProtocol: "Virtual Interface", deviceModel: "Disk Image")
-
+    
     // MARK: - Classifier
-
+    
     func testClassifiesTheFiveVolumeKinds() {
         XCTAssertEqual(VolumeClassifier.classify(usbStick), .removable)
         XCTAssertEqual(VolumeClassifier.classify(externalDisk), .externalPhysical)
@@ -28,7 +28,7 @@ final class USBListenerTests: XCTestCase {
         XCTAssertEqual(VolumeClassifier.classify(smbShare), .network)
         XCTAssertEqual(VolumeClassifier.classify(diskImage), .diskImage)
     }
-
+    
     func testOnlyRemovableAndExternalPhysicalFire() {
         XCTAssertTrue(VolumeClass.removable.firesUSBTrigger)
         XCTAssertTrue(VolumeClass.externalPhysical.firesUSBTrigger)
@@ -36,46 +36,46 @@ final class USBListenerTests: XCTestCase {
         XCTAssertFalse(VolumeClass.network.firesUSBTrigger)
         XCTAssertFalse(VolumeClass.diskImage.firesUSBTrigger)
     }
-
+    
     func testDiskImageModelAloneIsEnough() {
         let facts = VolumeFacts(isLocal: true, isInternal: false, isRemovable: false, isEjectable: true, deviceProtocol: nil, deviceModel: "Disk Image")
         XCTAssertEqual(VolumeClassifier.classify(facts), .diskImage)
     }
-
+    
     func testUnreadableFactsFailOpen() {
         XCTAssertEqual(VolumeClassifier.classify(VolumeFacts()), .externalPhysical)
     }
-
+    
     func testRootVolumeReadsAsInternal() {
         let facts = VolumeFactsReader.read(volumeURL: URL(fileURLWithPath: "/"))
         XCTAssertEqual(facts.isLocal, true)
         XCTAssertEqual(VolumeClassifier.classify(facts), .internal)
     }
-
+    
     // MARK: - Listener
-
+    
     private func mountYields(_ facts: VolumeFacts?) async -> [TriggerType] {
         let center = NotificationCenter()
         let listener = USBListener(logger: LogMock(), notificationCenter: center, readFacts: { _ in facts ?? VolumeFacts() })
         let stream = listener.start()
-
+        
         let userInfo: [AnyHashable: Any]? = facts == nil ? nil : [NSWorkspace.volumeURLUserInfoKey: URL(fileURLWithPath: "/Volumes/Test")]
         center.post(name: NSWorkspace.didMountNotification, object: nil, userInfo: userInfo)
-
+        
         listener.stop()
         return await collectTriggers(stream)
     }
-
+    
     func testRemovableMountYieldsUSBConnected() async {
         let triggers = await mountYields(usbStick)
         XCTAssertEqual(triggers, [.usbConnected])
     }
-
+    
     func testExternalPhysicalMountYieldsUSBConnected() async {
         let triggers = await mountYields(externalDisk)
         XCTAssertEqual(triggers, [.usbConnected])
     }
-
+    
     func testDiskImageNetworkAndInternalMountsYieldNothing() async {
         let image = await mountYields(diskImage)
         let share = await mountYields(smbShare)
@@ -84,12 +84,12 @@ final class USBListenerTests: XCTestCase {
         XCTAssertEqual(share, [])
         XCTAssertEqual(internalVolume, [])
     }
-
+    
     func testMountWithoutVolumeURLFailsOpen() async {
         let triggers = await mountYields(nil)
         XCTAssertEqual(triggers, [.usbConnected])
     }
-
+    
     func testStartAndStopToggleIsRunning() {
         let listener = USBListener(logger: LogMock(), notificationCenter: NotificationCenter(), readFacts: { _ in VolumeFacts() })
         XCTAssertFalse(listener.isRunning)

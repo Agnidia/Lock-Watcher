@@ -19,13 +19,13 @@ final class PluralLocalizationTests: XCTestCase {
         let two: String
         let five: String?
     }
-
+    
     private func languageBundle(_ language: String) throws -> Bundle {
         let appBundle = Bundle(for: AppDelegate.self)
         let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
         return try XCTUnwrap(Bundle(path: path))
     }
-
+    
     private func assertVariants(_ cases: [Expected], bundle: Bundle, locale: Locale, file: StaticString = #filePath, line: UInt = #line) {
         for item in cases {
             XCTAssertEqual(PluralLocalization.string(item.key, count: 1, bundle: bundle, locale: locale), item.one, item.key, file: file, line: line)
@@ -35,7 +35,7 @@ final class PluralLocalizationTests: XCTestCase {
             }
         }
     }
-
+    
     func testEnglishVisibleAndVoiceOverCounts() throws {
         let bundle = try languageBundle("en")
         assertVariants([
@@ -50,13 +50,13 @@ final class PluralLocalizationTests: XCTestCase {
             Expected(key: "SuccessTimer %d", one: "Window will close in 1 second", two: "Window will close in 2 seconds", five: nil),
         ], bundle: bundle, locale: Locale(identifier: "en"))
     }
-
+    
     func testEnglishDelayValueUsesBundleLanguageByDefault() throws {
         let bundle = try languageBundle("en")
         XCTAssertEqual(PluralLocalization.string("AccessibilityLockedInputDelayValue %d", count: 1, bundle: bundle), "1 second")
         XCTAssertEqual(PluralLocalization.string("AccessibilityLockedInputDelayValue %d", count: 2, bundle: bundle), "2 seconds")
     }
-
+    
     func testUkrainianDelayValueUsesBundleLanguageByDefault() throws {
         let bundle = try languageBundle("uk")
         XCTAssertEqual(PluralLocalization.string("AccessibilityLockedInputDelayValue %d", count: 1, bundle: bundle), "1 секунда")
@@ -65,7 +65,7 @@ final class PluralLocalizationTests: XCTestCase {
         XCTAssertEqual(PluralLocalization.string("AccessibilityLockedInputDelayValue %d", count: 11, bundle: bundle), "11 секунд")
         XCTAssertEqual(PluralLocalization.string("AccessibilityLockedInputDelayValue %d", count: 21, bundle: bundle), "21 секунда")
     }
-
+    
     func testUkrainianVisibleAndVoiceOverCounts() throws {
         let bundle = try languageBundle("uk")
         assertVariants([
@@ -80,14 +80,14 @@ final class PluralLocalizationTests: XCTestCase {
             Expected(key: "SuccessTimer %d", one: "Вікно закриється через 1 секунду", two: "Вікно закриється через 2 секунди", five: "Вікно закриється через 5 секунд"),
         ], bundle: bundle, locale: Locale(identifier: "uk"))
     }
-
+    
     func testChangingCountKeepsLocalizedLabelWidth() throws {
         let cases: [(key: String, range: ClosedRange<Int>, values: [Int])] = [
             ("KeepLastN %d", 1 ... 30, [9, 10]),
             ("VideoDuration %d", SnapshotSettings.videoDurationRange, [1, 2]),
             ("SnapshotOnLockedInput %d", TriggerSettings.lockedInputDelayRange, [9, 10]),
         ]
-
+        
         for language in ["en", "uk"] {
             let bundle = try languageBundle(language)
             for item in cases {
@@ -99,7 +99,7 @@ final class PluralLocalizationTests: XCTestCase {
             }
         }
     }
-
+    
     func testEnglishRetainedCountAtNineAndTen() throws {
         let bundle = try languageBundle("en")
         XCTAssertEqual(PluralLocalization.string("KeepLastN %d", count: 9, bundle: bundle), "Keep last 9 snapshots")

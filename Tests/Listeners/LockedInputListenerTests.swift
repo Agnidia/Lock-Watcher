@@ -15,7 +15,7 @@ final class LockedInputListenerTests: XCTestCase {
     private var clock: StubValue<Date>!
     private var idle: StubValue<TimeInterval>!
     private var sut: LockedInputListener!
-
+    
     override func setUp() async throws {
         try await super.setUp()
         let clock = StubValue(Date(timeIntervalSince1970: 1_000_000))
@@ -30,7 +30,7 @@ final class LockedInputListenerTests: XCTestCase {
                                   grace: 10,
                                   lockStartWindow: 5)
     }
-
+    
     override func tearDown() async throws {
         sut.stop()
         sut = nil
@@ -39,30 +39,30 @@ final class LockedInputListenerTests: XCTestCase {
         idle = nil
         try await super.tearDown()
     }
-
+    
     /// Advances the wall clock and the idle counter together, as while awake.
     private func tick(_ locked: Bool, after seconds: TimeInterval = 1) {
         clock.value = clock.value.addingTimeInterval(seconds)
         idle.value += seconds
         detector.tick(locked: locked)
     }
-
+    
     private func input() {
         idle.value = 0
     }
-
+    
     private func finish(_ stream: AsyncStream<ListenerEvent>) async -> [TriggerType] {
         sut.stop()
         return await collectTriggers(stream)
     }
-
+    
     /// Locks at t+1 and returns once the lock-start window has passed.
     private func lockPastStartWindow() {
         tick(false)
         tick(true)
         tick(true, after: 6)
     }
-
+    
     func testInputAfterStartWindowFiresWhenLockHolds() async {
         let stream = sut.start()
         lockPastStartWindow()
@@ -70,11 +70,11 @@ final class LockedInputListenerTests: XCTestCase {
         for _ in 0 ..< 11 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [.lockedInput])
     }
-
+    
     func testFiresOncePerLockPeriod() async {
         let stream = sut.start()
         lockPastStartWindow()
@@ -84,11 +84,11 @@ final class LockedInputListenerTests: XCTestCase {
         input()
         tick(true)
         tick(true, after: 11)
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [.lockedInput])
     }
-
+    
     func testZeroDelayFiresOnNextLockedTick() async {
         let idle: StubValue<TimeInterval> = self.idle
         let clock: StubValue<Date> = self.clock
@@ -96,7 +96,7 @@ final class LockedInputListenerTests: XCTestCase {
         let makeListener = {
             LockedInputListener(logger: LogMock(), lockDetector: detector, secondsSinceInput: { idle.value }, now: { clock.value }, grace: 0, lockStartWindow: 5)
         }
-
+        
         let listener = makeListener()
         let stream = listener.start()
         lockPastStartWindow()
@@ -105,7 +105,7 @@ final class LockedInputListenerTests: XCTestCase {
         listener.stop()
         let afterDetection = await collectTriggers(stream)
         XCTAssertEqual(afterDetection, [])
-
+        
         let second = makeListener()
         let secondStream = second.start()
         lockPastStartWindow()
@@ -116,9 +116,9 @@ final class LockedInputListenerTests: XCTestCase {
         let triggers = await collectTriggers(secondStream)
         XCTAssertEqual(triggers, [.lockedInput])
     }
-
+    
     // MARK: - Re-arm after cooldown
-
+    
     /// Locks, gives one input, and ticks until the 10 s delay fires.
     private func fireOnce() {
         lockPastStartWindow()
@@ -127,7 +127,7 @@ final class LockedInputListenerTests: XCTestCase {
             tick(true)
         }
     }
-
+    
     func testSecondInputAfterCooldownFiresAgain() async {
         let stream = sut.start()
         fireOnce()
@@ -138,11 +138,11 @@ final class LockedInputListenerTests: XCTestCase {
         for _ in 0 ..< 11 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [.lockedInput, .lockedInput])
     }
-
+    
     func testInputDuringCooldownNeverFires() async {
         let stream = sut.start()
         fireOnce()
@@ -153,22 +153,22 @@ final class LockedInputListenerTests: XCTestCase {
         for _ in 0 ..< 60 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [.lockedInput])
     }
-
+    
     func testOneInputFiresOnceAcrossALongLock() async {
         let stream = sut.start()
         fireOnce()
         for _ in 0 ..< 120 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [.lockedInput])
     }
-
+    
     func testUnlockDuringCooldownStartsFresh() async {
         let stream = sut.start()
         fireOnce()
@@ -183,25 +183,25 @@ final class LockedInputListenerTests: XCTestCase {
         for _ in 0 ..< 11 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [.lockedInput, .lockedInput])
     }
-
+    
     func testWakeFromSleepWithoutInputYieldsNothing() async {
         let stream = sut.start()
         lockPastStartWindow()
-
+        
         // System sleep: the wall clock jumps, the HID idle counter does not.
         clock.value = clock.value.addingTimeInterval(15 * 3600)
         for _ in 0 ..< 15 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
     }
-
+    
     func testInputInsideStartWindowYieldsNothing() async {
         let stream = sut.start()
         tick(false)
@@ -211,11 +211,11 @@ final class LockedInputListenerTests: XCTestCase {
         for _ in 0 ..< 15 {
             tick(true)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
     }
-
+    
     func testInputFollowedByUnlockInsideGraceYieldsNothing() async {
         let stream = sut.start()
         lockPastStartWindow()
@@ -224,11 +224,11 @@ final class LockedInputListenerTests: XCTestCase {
         tick(true, after: 3)
         tick(false)
         tick(false, after: 20)
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
     }
-
+    
     func testInputWhileUnlockedYieldsNothing() async {
         let stream = sut.start()
         tick(false)
@@ -236,11 +236,11 @@ final class LockedInputListenerTests: XCTestCase {
         for _ in 0 ..< 15 {
             tick(false)
         }
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
     }
-
+    
     func testStartedMidLockStaysSilent() async {
         let stream = sut.start()
         tick(true)
@@ -248,11 +248,11 @@ final class LockedInputListenerTests: XCTestCase {
         input()
         tick(true)
         tick(true, after: 11)
-
+        
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
     }
-
+    
     func testStartIsIdempotentAndStopEndsRunning() {
         _ = sut.start()
         _ = sut.start()

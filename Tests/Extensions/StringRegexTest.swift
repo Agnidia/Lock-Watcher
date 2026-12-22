@@ -26,7 +26,7 @@ final class StringExtensionTests: XCTestCase {
         
         XCTAssertEqual(matches, ["555", "555"], "Should return correct area codes.")
     }
-
+    
     /// Ensure that the function returns nil for invalid regex.
     func testInvalidRegex() {
         let testString = "Hello, World!"

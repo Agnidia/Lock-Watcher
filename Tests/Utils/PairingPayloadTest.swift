@@ -1,7 +1,7 @@
 //
 //  PairingPayloadTest.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
@@ -11,21 +11,21 @@ import XCTest
 final class PairingPayloadTest: XCTestCase {
     private let token = String(repeating: "a1", count: 32)
     private let topic = "com.igrsoft.Lock-Watcher"
-
+    
     private func code(v: String = "1", token: String? = nil, env: String = "sandbox", topic: String? = nil) -> String {
         "lockwatcher://pair?v=\(v)&token=\(token ?? self.token)&env=\(env)&topic=\(topic ?? self.topic)"
     }
-
+    
     func testRoundTripLowercasesToken() throws {
         for environment in APNsEnvironment.allCases {
             let payload = try PairingPayload(token: token.uppercased(), environment: environment, topic: topic)
-
+            
             XCTAssertEqual(payload.token, token)
             XCTAssertEqual(payload.qrString, code(env: environment.rawValue))
             XCTAssertEqual(try PairingPayload.parse(payload.qrString), payload)
         }
     }
-
+    
     func testRejectsHostileOrMalformedInput() {
         let cases: [(String, PairingPayloadError)] = [
             ("", .malformed),
@@ -47,7 +47,7 @@ final class PairingPayloadTest: XCTestCase {
             (code(topic: ""), .invalidTopic),
             (code(topic: "com.evil%2Fpath"), .invalidTopic)
         ]
-
+        
         for (text, expected) in cases {
             XCTAssertThrowsError(try PairingPayload.parse(text), text) { error in
                 XCTAssertEqual(error as? PairingPayloadError, expected, text)

@@ -27,17 +27,17 @@ final class NSImageDataTest: XCTestCase {
         let jpegRepresentation = image.jpegData
         XCTAssertTrue(jpegRepresentation.isEmpty, "JPEG data should be empty for an invalid image.")
     }
-
+    
     /// Test that quality parameter produces different data sizes
     func testJpegDataWithQuality() {
         guard let image = NSImage(named: "MenuIcon") else {
             XCTFail("Failed to load the sample image.")
             return
         }
-
+        
         let lowQuality = image.jpegData(quality: 0.25)
         let highQuality = image.jpegData(quality: 1.0)
-
+        
         XCTAssertFalse(lowQuality.isEmpty)
         XCTAssertFalse(highQuality.isEmpty)
         XCTAssertLessThanOrEqual(lowQuality.count, highQuality.count,

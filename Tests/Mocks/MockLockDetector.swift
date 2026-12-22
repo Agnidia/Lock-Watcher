@@ -12,7 +12,7 @@ import Foundation
 /// Lock detector whose ticks the test sends by hand.
 final class MockLockDetector: MacOSLockDetectorProtocol, @unchecked Sendable {
     let isLockedPublisher = PassthroughSubject<Bool, Never>()
-
+    
     func tick(locked: Bool) {
         isLockedPublisher.send(locked)
     }
@@ -22,7 +22,7 @@ final class MockLockDetector: MacOSLockDetectorProtocol, @unchecked Sendable {
 @MainActor
 final class StubValue<Value> {
     var value: Value
-
+    
     init(_ value: Value) {
         self.value = value
     }

@@ -14,12 +14,12 @@ import XCTest
             XCTAssertEqual(Set(triggers), Set(AlertTrigger.allCases))
             XCTAssertEqual(triggers.count, AlertTrigger.allCases.count)
         }
-
+        
         func testPreviewAlertIdentifiersAreUnique() {
             let ids = PreviewAlerts.all().map(\.id)
             XCTAssertEqual(Set(ids).count, ids.count)
         }
-
+        
         func testCaptureFileNamesResolveToPersonAssets() {
             for alert in PreviewAlerts.all() {
                 guard let fileName = alert.fileName else { continue }

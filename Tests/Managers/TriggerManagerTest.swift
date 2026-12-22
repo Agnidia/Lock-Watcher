@@ -13,52 +13,52 @@ import XCTest
 final class TriggerManagerTests: XCTestCase {
     var sut: TriggerManager!
     var mockLogger: LogMock!
-
+    
     override func setUp() {
         super.setUp()
         mockLogger = LogMock()
         sut = TriggerManager(logger: mockLogger)
     }
-
+    
     override func tearDown() {
         sut.stop()
         sut = nil
         mockLogger = nil
         super.tearDown()
     }
-
+    
     // MARK: - Initialization Tests
-
+    
     func testTriggerManagerInit() {
         XCTAssertNotNil(sut)
     }
-
+    
     // MARK: - Start Tests
-
+    
     func testStartWithNilSettings() {
         nonisolated(unsafe) var triggerCalled = false
-
+        
         sut.start(settings: nil) { _ in
             triggerCalled = true
         }
-
+        
         // With nil settings, no triggers should be enabled
         XCTAssertFalse(triggerCalled)
     }
-
+    
     func testStartWithPreviewSettings() {
         let settings = AppSettingsPreview()
         nonisolated(unsafe) var triggerCount = 0
-
+        
         sut.start(settings: settings) { _ in
             triggerCount += 1
         }
-
+        
         // Verify debug log was called
         XCTAssertNotNil(mockLogger.debugMessage)
         XCTAssertTrue(mockLogger.debugMessage?.contains("Starting") ?? false)
     }
-
+    
     func testStartWithAllTriggersDisabled() {
         let settings = AppSettingsPreview()
         settings.triggers.isUseSnapshotOnWakeUp = false
@@ -66,108 +66,108 @@ final class TriggerManagerTests: XCTestCase {
         settings.triggers.isUseSnapshotOnWrongPassword = false
         settings.triggers.isUseSnapshotOnSwitchToBatteryPower = false
         settings.triggers.isUseSnapshotOnUSBMount = false
-
+        
         sut.start(settings: settings) { _ in }
-
+        
         // Manager should still initialize without crashing
         XCTAssertNotNil(sut)
     }
-
+    
     func testStartWithWakeUpTriggerEnabled() {
         let settings = AppSettingsPreview()
         settings.triggers.isUseSnapshotOnWakeUp = true
         settings.triggers.isUseSnapshotOnLogin = false
-
+        
         sut.start(settings: settings) { _ in }
-
+        
         // Verify the manager started
         XCTAssertNotNil(mockLogger.debugMessage)
     }
-
+    
     func testStartWithLoginTriggerEnabled() {
         let settings = AppSettingsPreview()
         settings.triggers.isUseSnapshotOnWakeUp = false
         settings.triggers.isUseSnapshotOnLogin = true
-
+        
         sut.start(settings: settings) { _ in }
-
+        
         XCTAssertNotNil(mockLogger.debugMessage)
     }
-
+    
     func testStartWithBatteryPowerTriggerEnabled() {
         let settings = AppSettingsPreview()
         settings.triggers.isUseSnapshotOnWakeUp = false
         settings.triggers.isUseSnapshotOnLogin = false
         settings.triggers.isUseSnapshotOnSwitchToBatteryPower = true
-
+        
         sut.start(settings: settings) { _ in }
-
+        
         XCTAssertNotNil(mockLogger.debugMessage)
     }
-
+    
     func testStartWithUSBMountTriggerEnabled() {
         let settings = AppSettingsPreview()
         settings.triggers.isUseSnapshotOnWakeUp = false
         settings.triggers.isUseSnapshotOnLogin = false
         settings.triggers.isUseSnapshotOnUSBMount = true
-
+        
         sut.start(settings: settings) { _ in }
-
+        
         XCTAssertNotNil(mockLogger.debugMessage)
     }
-
+    
     // MARK: - Stop Tests
-
+    
     func testStop() {
         let settings = AppSettingsPreview()
         sut.start(settings: settings) { _ in }
-
+        
         sut.stop()
-
+        
         // Verify stop was logged
         XCTAssertTrue(mockLogger.debugMessage?.contains("Stop") ?? false)
     }
-
+    
     func testStopWithoutStart() {
         // Should not crash when stopping without starting
         sut.stop()
-
+        
         XCTAssertTrue(mockLogger.debugMessage?.contains("Stop") ?? false)
     }
-
+    
     func testRestartAfterStop() {
         let settings = AppSettingsPreview()
-
+        
         sut.start(settings: settings) { _ in }
         sut.stop()
         sut.start(settings: settings) { _ in }
-
+        
         // Should be able to restart after stopping
         XCTAssertNotNil(sut)
     }
-
+    
     // MARK: - Multiple Starts Tests
-
+    
     func testMultipleStarts() {
         let settings = AppSettingsPreview()
-
+        
         sut.start(settings: settings) { _ in }
         sut.start(settings: settings) { _ in }
-
+        
         // Should handle multiple starts gracefully
         XCTAssertNotNil(sut)
     }
-
+    
     // MARK: - Protocol Conformance Tests
-
+    
     func testTriggerManagerConformsToProtocol() {
         let manager: TriggerManagerProtocol = sut
-
+        
         XCTAssertNotNil(manager)
     }
-
+    
     // MARK: - Factory Wiring Tests
-
+    
     /// Builds a manager whose factory hands out `MockListener`s and records every instance per name.
     private func makeFactoryManager() -> (TriggerManager, StubValue<[ListenerName: [MockListener]]>) {
         let made = StubValue<[ListenerName: [MockListener]]>([:])
@@ -178,7 +178,7 @@ final class TriggerManagerTests: XCTestCase {
         }
         return (manager, made)
     }
-
+    
     func testNewFlagsStartOnlyTheirListeners() {
         let (manager, made) = makeFactoryManager()
         var triggers = TriggerSettings()
@@ -187,9 +187,9 @@ final class TriggerManagerTests: XCTestCase {
         triggers.isUseSnapshotOnDisplayAttach = true
         triggers.isUseSnapshotOnLocationChange = true
         triggers.isUseSnapshotOnLockedInput = true
-
+        
         manager.start(settings: MockAppSettings(triggers: triggers)) { _ in }
-
+        
         for name: ListenerName in [.onDisplayListener, .onGeofenceListener, .onLockedInputListener] {
             XCTAssertEqual(made.value[name]?.first?.invokedStartCount, 1, "\(name)")
         }
@@ -198,22 +198,22 @@ final class TriggerManagerTests: XCTestCase {
         }
         manager.stop()
     }
-
+    
     func testDisabledFlagStopsRunningListener() {
         let (manager, made) = makeFactoryManager()
         let settings = MockAppSettings()
         settings.triggers.isUseSnapshotOnDisplayAttach = true
         manager.start(settings: settings) { _ in }
-
+        
         settings.triggers.isUseSnapshotOnDisplayAttach = false
         manager.start(settings: settings) { _ in }
-
+        
         let listener = made.value[.onDisplayListener]?.first
         XCTAssertEqual(listener?.invokedStopCount, 1)
         XCTAssertEqual(listener?.isRunning, false)
         manager.stop()
     }
-
+    
     func testDisabledFlagStopsOpenListenerThatIsNotRunning() {
         let made = StubValue<[ListenerName: [MockListener]]>([:])
         let manager = TriggerManager(logger: LogMock(), lockDetector: MockLockDetector(), locationAuthorization: MockLocationAuthorizationService()) { name, _, _ in
@@ -225,27 +225,27 @@ final class TriggerManagerTests: XCTestCase {
         let settings = MockAppSettings()
         settings.triggers.isUseSnapshotOnLocationChange = true
         manager.start(settings: settings) { _ in }
-
+        
         let listener = made.value[.onGeofenceListener]?.first
         XCTAssertEqual(listener?.invokedStartCount, 1)
         XCTAssertEqual(listener?.isRunning, false)
-
+        
         settings.triggers.isUseSnapshotOnLocationChange = false
         manager.start(settings: settings) { _ in }
-
+        
         XCTAssertEqual(listener?.invokedStopCount, 1)
         manager.stop()
     }
-
+    
     func testFactoryCreatesOneListenerPerName() {
         let (manager, made) = makeFactoryManager()
         manager.start(settings: nil) { _ in }
-
+        
         XCTAssertEqual(Set(made.value.keys), Set(ListenerName.allCases))
         XCTAssertTrue(made.value.values.allSatisfy { $0.count == 1 })
         manager.stop()
     }
-
+    
     private func makeGeofenceManager(status: CLAuthorizationStatus) -> (TriggerManager, MockLocationAuthorizationService, MockListener) {
         let authorization = MockLocationAuthorizationService(status: status)
         let geofence = MockListener()
@@ -254,35 +254,35 @@ final class TriggerManagerTests: XCTestCase {
         }
         return (manager, authorization, geofence)
     }
-
+    
     func testPendingGrantStartsGeofenceOnce() {
         let (manager, authorization, geofence) = makeGeofenceManager(status: .notDetermined)
         authorization.requestAuthorization { _ in }
         let settings = MockAppSettings()
         settings.triggers.isUseSnapshotOnLocationChange = true
         manager.start(settings: settings) { _ in }
-
+        
         XCTAssertTrue(settings.triggers.isUseSnapshotOnLocationChange)
         XCTAssertEqual(geofence.invokedStartCount, 0)
-
+        
         authorization.send(.authorizedAlways)
         XCTAssertEqual(geofence.invokedStartCount, 1)
         manager.stop()
     }
-
+    
     func testFirstDenialClearsGeofenceWithoutStarting() {
         let (manager, authorization, geofence) = makeGeofenceManager(status: .notDetermined)
         authorization.requestAuthorization { _ in }
         let settings = MockAppSettings()
         settings.triggers.isUseSnapshotOnLocationChange = true
         manager.start(settings: settings) { _ in }
-
+        
         authorization.send(.denied)
         XCTAssertFalse(settings.triggers.isUseSnapshotOnLocationChange)
         XCTAssertEqual(geofence.invokedStartCount, 0)
         manager.stop()
     }
-
+    
     func testRevocationClearsFlagAndStopsGeofence() {
         for status: CLAuthorizationStatus in [.denied, .restricted] {
             let (manager, authorization, geofence) = makeGeofenceManager(status: .authorizedAlways)
@@ -290,17 +290,17 @@ final class TriggerManagerTests: XCTestCase {
             settings.triggers.isUseSnapshotOnLocationChange = true
             manager.start(settings: settings) { _ in }
             XCTAssertEqual(geofence.invokedStartCount, 1)
-
+            
             authorization.send(status)
             XCTAssertFalse(settings.triggers.isUseSnapshotOnLocationChange)
             XCTAssertEqual(geofence.invokedStopCount, 1)
-
+            
             authorization.send(.authorizedAlways)
             XCTAssertEqual(geofence.invokedStartCount, 1)
             manager.stop()
         }
     }
-
+    
     func testRelaunchClearsPersistedFlagBeforeListenerStarts() {
         for status: CLAuthorizationStatus in [.denied, .restricted, .notDetermined] {
             let (manager, _, geofence) = makeGeofenceManager(status: status)
@@ -312,7 +312,7 @@ final class TriggerManagerTests: XCTestCase {
             manager.stop()
         }
     }
-
+    
     func testStoppedManagerDoesNotStartAfterGrant() {
         let (manager, authorization, geofence) = makeGeofenceManager(status: .notDetermined)
         authorization.requestAuthorization { _ in }
@@ -323,7 +323,7 @@ final class TriggerManagerTests: XCTestCase {
         authorization.send(.authorizedAlways)
         XCTAssertEqual(geofence.invokedStartCount, 0)
     }
-
+    
     func testSnapshotPermissionGrantDoesNotEnableGeofence() {
         let (manager, authorization, geofence) = makeGeofenceManager(status: .notDetermined)
         let settings = MockAppSettings()
@@ -334,25 +334,25 @@ final class TriggerManagerTests: XCTestCase {
         XCTAssertEqual(geofence.invokedStartCount, 0)
         manager.stop()
     }
-
+    
     func testYieldTriggersBlockAndRestartsWithFreshListener() async throws {
         let (manager, made) = makeFactoryManager()
         let received = StubValue<[TriggerType]>([])
         let settings = MockAppSettings()
         settings.triggers.isUseSnapshotOnLockedInput = true
         manager.start(settings: settings) { received.value.append($0) }
-
+        
         made.value[.onLockedInputListener]?.first?.emit((.onLockedInputListener, .lockedInput))
         for _ in 0 ..< 50 where (made.value[.onLockedInputListener]?.count ?? 0) < 2 {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-
+        
         XCTAssertEqual(received.value, [.lockedInput])
         XCTAssertEqual(made.value[.onLockedInputListener]?.count, 2)
         XCTAssertEqual(made.value[.onLockedInputListener]?.last?.invokedStartCount, 1)
         manager.stop()
     }
-
+    
     func testDefaultFactoryBuildsTheNewListeners() {
         let detector = MockLockDetector()
         XCTAssertTrue(TriggerManager.defaultListener(.onDisplayListener, detector, TriggerSettings()) is DisplayListener)
@@ -360,18 +360,18 @@ final class TriggerManagerTests: XCTestCase {
         XCTAssertTrue(TriggerManager.defaultListener(.onGeofenceListener, detector, TriggerSettings()) is GeofenceListener)
         XCTAssertEqual(TriggerManager.defaultListener(.onWrongPassword, detector, TriggerSettings()) == nil, AppSettings.isMASBuild)
     }
-
+    
     // MARK: - Locked Input Delay Tests
-
+    
     func testDefaultFactoryPassesConfiguredDelay() {
         var triggers = TriggerSettings()
         triggers.lockedInputDelay = 3
-
+        
         let listener = TriggerManager.defaultListener(.onLockedInputListener, MockLockDetector(), triggers) as? LockedInputListener
-
+        
         XCTAssertEqual(listener?.grace, 3)
     }
-
+    
     func testChangedDelayReplacesLockedInputListener() {
         let delays = StubValue<[Int]>([])
         let made = StubValue<[MockListener]>([])
@@ -387,16 +387,16 @@ final class TriggerManagerTests: XCTestCase {
         settings.triggers.isUseSnapshotOnLockedInput = true
         settings.triggers.lockedInputDelay = 3
         manager.start(settings: settings) { _ in }
-
+        
         settings.triggers.lockedInputDelay = 7
         manager.start(settings: settings) { _ in }
-
+        
         XCTAssertEqual(delays.value, [3, 7])
         XCTAssertEqual(made.value.first?.invokedStopCount, 1)
         XCTAssertEqual(made.value.last?.invokedStartCount, 1)
         manager.stop()
     }
-
+    
     func testLockedInputListenerRearmsThroughTheEventPath() async throws {
         let detector = MockLockDetector()
         let clock = StubValue(Date(timeIntervalSince1970: 1_000_000))
@@ -411,13 +411,13 @@ final class TriggerManagerTests: XCTestCase {
         let settings = MockAppSettings()
         settings.triggers.isUseSnapshotOnLockedInput = true
         manager.start(settings: settings) { received.value.append($0) }
-
+        
         func tick(_ locked: Bool, after seconds: TimeInterval = 1) {
             clock.value = clock.value.addingTimeInterval(seconds)
             idle.value += seconds
             detector.tick(locked: locked)
         }
-
+        
         tick(false)
         tick(true)
         tick(true, after: 6)
@@ -428,7 +428,7 @@ final class TriggerManagerTests: XCTestCase {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         XCTAssertEqual(received.value, [.lockedInput])
-
+        
         for _ in 0 ..< 31 {
             tick(true)
         }
@@ -438,12 +438,12 @@ final class TriggerManagerTests: XCTestCase {
         for _ in 0 ..< 50 where received.value.count < 2 {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
-
+        
         XCTAssertEqual(received.value, [.lockedInput, .lockedInput])
         XCTAssertEqual(built.value, 1)
         manager.stop()
     }
-
+    
     func testUnchangedDelayKeepsLockedInputListener() {
         let delays = StubValue<[Int]>([])
         let manager = TriggerManager(logger: LogMock(), lockDetector: MockLockDetector()) { name, _, triggers in
@@ -456,7 +456,7 @@ final class TriggerManagerTests: XCTestCase {
         settings.triggers.isUseSnapshotOnLockedInput = true
         manager.start(settings: settings) { _ in }
         manager.start(settings: settings) { _ in }
-
+        
         XCTAssertEqual(delays.value, [10])
         manager.stop()
     }
@@ -468,14 +468,14 @@ final class MockAppSettings: AppSettingsProtocol {
     static let isMASBuild: Bool = true
     static let isImageCaptureDebug: Bool = false
     static let firstLaunchSuccessCount: Int = 15
-
+    
     var options: OptionsSettings
     var triggers: TriggerSettings
     var sync: SyncSettings
     var snapshot: SnapshotSettings
     var retention: RetentionSettings
     var ui: UISettings
-
+    
     init(
         options: OptionsSettings = .init(),
         triggers: TriggerSettings = .init(),
@@ -491,7 +491,7 @@ final class MockAppSettings: AppSettingsProtocol {
         self.retention = retention
         self.ui = ui
     }
-
+    
     func resetToDefaults() {
         options = OptionsSettings()
         triggers = TriggerSettings()
@@ -500,7 +500,7 @@ final class MockAppSettings: AppSettingsProtocol {
         retention = retention.resettingPreference()
         ui = UISettings()
     }
-
+    
     static func withAllTriggersEnabled() -> MockAppSettings {
         var triggers = TriggerSettings()
         triggers.isUseSnapshotOnWakeUp = true
@@ -510,7 +510,7 @@ final class MockAppSettings: AppSettingsProtocol {
         triggers.isUseSnapshotOnUSBMount = true
         return MockAppSettings(triggers: triggers)
     }
-
+    
     static func withNoTriggersEnabled() -> MockAppSettings {
         var triggers = TriggerSettings()
         triggers.isUseSnapshotOnWakeUp = false

@@ -15,27 +15,27 @@ final class MockLocationMonitor: LocationMonitoring {
     var isSignificantChangeAvailable = true
     var onFix: ((CLLocation) -> Void)?
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
-
+    
     private(set) var startCount = 0
     private(set) var stopCount = 0
     private(set) var requestFixCount = 0
-
+    
     func startSignificantChanges() {
         startCount += 1
     }
-
+    
     func stopSignificantChanges() {
         stopCount += 1
     }
-
+    
     func requestFix() {
         requestFixCount += 1
     }
-
+    
     func emit(_ fix: CLLocation) {
         onFix?(fix)
     }
-
+    
     func changeAuthorization(to status: CLAuthorizationStatus) {
         authorizationStatus = status
         onAuthorizationChange?(status)
