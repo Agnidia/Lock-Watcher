@@ -10,12 +10,12 @@ import Foundation
 /// The cases are shared with the Mac in `Shared/Push/AlertTriggerCases.swift`; a value from a newer Mac is not listed and falls back to the alert text.
 extension AlertTrigger {
     static let fallbackSymbol = "bell"
-
+    
     /// The string-catalog key of the localized name.
     var titleKey: String {
         "AlertTrigger_\(rawValue)"
     }
-
+    
     var symbol: String {
         switch self {
         case .setup: "gearshape"
@@ -31,24 +31,26 @@ extension AlertTrigger {
         case .debug: "ladybug"
         }
     }
-
+    
+    /// nil when the alert has no trigger or one this build does not know.
     init?(alert: ReceivedAlert) {
         guard let raw = alert.trigger, let known = AlertTrigger(rawValue: raw) else { return nil }
         self = known
     }
 }
 
+/// Display and share formatting for alert values.
 enum AlertFormat {
-    /// Four decimals is about eleven metres, the precision the list already showed.
+    /// Four decimals is about eleven metres, enough for on-screen and shared text.
     static func coordinates(latitude: Double, longitude: Double) -> String {
         String(format: "%.4f, %.4f", latitude, longitude)
     }
-
+    
     /// An Apple Maps link that opens on any device, including ones without the Maps app handler for a bare coordinate.
     static func mapsURL(latitude: Double, longitude: Double) -> URL? {
         URL(string: String(format: "https://maps.apple.com/?ll=%.6f,%.6f", latitude, longitude))
     }
-
+    
     /// The event time on the Mac's clock, or nil when the Mac's zone is unknown or already equals the phone's at that moment.
     static func macLocalTime(of alert: ReceivedAlert, phoneZone: TimeZone = .current) -> String? {
         guard let identifier = alert.timeZoneID, let zone = TimeZone(identifier: identifier),
@@ -56,7 +58,7 @@ enum AlertFormat {
         else { return nil }
         return alert.date.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, timeZone: zone).timeZone(.specificName(.short)))
     }
-
+    
     /// A plain-text summary for the share sheet; the optional lines appear only when the alert carries them.
     static func shareText(for alert: ReceivedAlert) -> String {
         var lines = [alert.body]

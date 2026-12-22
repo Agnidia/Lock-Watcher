@@ -8,13 +8,14 @@
 import CameraSnap
 import SwiftUI
 
+/// A plural count label that reserves the width of its widest form in `range`, so the row does not shift.
 @MainActor
 struct StableCountLabel: View {
     let key: String
     let count: Int
     let range: ClosedRange<Int>
     var bundle: Bundle = .main
-
+    
     var body: some View {
         ZStack(alignment: .leading) {
             ForEach(Array(range), id: \.self) { candidate in
@@ -31,7 +32,7 @@ struct StableCountLabel: View {
 @MainActor
 struct KeepLastCountView: View {
     @Binding var keepLastActionsCount: Int
-
+    
     var body: some View {
         Stepper(value: $keepLastActionsCount, in: 1 ... 30) {
             StableCountLabel(key: "KeepLastN %d", count: keepLastActionsCount, range: 1 ... 30)
@@ -46,7 +47,7 @@ struct KeepLastCountView: View {
 struct SendNotificationToMailView: View {
     @Binding var isSendNotificationToMail: Bool
     @Binding var mailRecipient: String
-
+    
     var body: some View {
         Toggle(isOn: $isSendNotificationToMail) {
             Text("SendToMail")
@@ -54,7 +55,7 @@ struct SendNotificationToMailView: View {
         .accessibilityIdentifier(AccessibilityID.Settings.emailToggle)
         .accessibilityLabel(AccessibilityLabel.Settings.sendEmail)
         .accessibilityHint(AccessibilityHint.Settings.toggleHint)
-
+        
         LabeledContent("SettingsMailRecipient") {
             TextField("SettingsMailRecipient", text: $mailRecipient, prompt: Text("user@example.com"))
                 .labelsHidden()
@@ -66,13 +67,14 @@ struct SendNotificationToMailView: View {
 }
 
 /// A view component that allows the user to toggle whether to add location information to the snapshot.
+/// Turning it on requests location access; after a refusal, either alert button turns it off again.
 @MainActor
 struct AddLocationToSnapshotView: View {
     @Binding var addLocationToSnapshot: Bool
     let requestAuthorization: @MainActor (@escaping @MainActor (Bool) -> Void) -> Void
-
+    
     @State private var showingAlert = false
-
+    
     var body: some View {
         Toggle(isOn: $addLocationToSnapshot) {
             Text("AddLocationToSnapshot")
@@ -102,7 +104,7 @@ struct AddLocationToSnapshotView: View {
 /// A view component that allows the user to toggle whether to add IP address information to the snapshot.
 struct AddIPAddressToSnapshotView: View {
     @Binding var addIPAddressToSnapshot: Bool
-
+    
     var body: some View {
         Toggle(isOn: $addIPAddressToSnapshot) {
             Text("AddIPAddressToSnapshot")
@@ -118,7 +120,7 @@ struct AddIPAddressToSnapshotView: View {
 struct TraceRouteToSnapshotView: View {
     @Binding var isAddTraceRouteToSnapshot: Bool
     @Binding var traceRouteServer: String
-
+    
     var body: some View {
         Toggle(isOn: $isAddTraceRouteToSnapshot) {
             Text("AddTraceRoute")
@@ -126,7 +128,7 @@ struct TraceRouteToSnapshotView: View {
         .accessibilityIdentifier(AccessibilityID.Settings.traceRouteToggle)
         .accessibilityLabel(AccessibilityLabel.Settings.addTraceRoute)
         .accessibilityHint(AccessibilityHint.Settings.toggleHint)
-
+        
         LabeledContent("SettingsTraceRouteServer") {
             TextField("SettingsTraceRouteServer", text: $traceRouteServer, prompt: Text("example.com"))
                 .labelsHidden()
@@ -141,7 +143,7 @@ struct TraceRouteToSnapshotView: View {
 struct SaveSnapshotToDiskView: View {
     @Binding var isSaveSnapshotToDisk: Bool
     let browse: () -> Void
-
+    
     var body: some View {
         HStack(spacing: DesignSystem.Spacing.sm) {
             Text("SaveSnapshotToDisk")
@@ -164,7 +166,7 @@ struct SaveSnapshotToDiskView: View {
 /// A view component that allows the user to select the JPEG compression quality for snapshots.
 struct SnapshotQualityView: View {
     @Binding var snapshotQuality: SnapshotQuality
-
+    
     var body: some View {
         Picker(selection: $snapshotQuality) {
             Text("SnapshotQualityLow").tag(SnapshotQuality.low)
@@ -183,7 +185,7 @@ struct SnapshotQualityView: View {
 /// A view component that allows the user to choose between a photo and a video.
 struct SnapshotOutputTypeView: View {
     @Binding var outputType: CaptureOutputType
-
+    
     var body: some View {
         Picker(selection: $outputType) {
             Text("OutputTypePhoto").tag(CaptureOutputType.photo)
@@ -201,7 +203,7 @@ struct SnapshotOutputTypeView: View {
 @MainActor
 struct VideoDurationView: View {
     @Binding var videoDuration: Int
-
+    
     var body: some View {
         Stepper(value: $videoDuration, in: SnapshotSettings.videoDurationRange) {
             StableCountLabel(key: "VideoDuration %d", count: videoDuration, range: SnapshotSettings.videoDurationRange)
@@ -214,7 +216,7 @@ struct VideoDurationView: View {
 /// A view component that allows the user to select the capture size for photos and videos.
 struct SnapshotOutputSizeView: View {
     @Binding var outputSize: CameraSnapConfiguration.OutputSize
-
+    
     var body: some View {
         Picker(selection: $outputSize) {
             ForEach(CameraSnapConfiguration.OutputSize.allCases, id: \.self) { size in
@@ -235,7 +237,7 @@ struct KeepFilesView: View {
     let pendingKeepFiles: RetentionPeriod?
     let confirm: (RetentionPeriod) -> Void
     let cancel: () -> Void
-
+    
     /// The footnote is the footer of the form section that holds this row.
     var body: some View {
         Picker(selection: $keepFiles) {
@@ -255,7 +257,7 @@ struct KeepFilesView: View {
             Text(String(format: NSLocalizedString("KeepFilesConfirmMessage %@", comment: ""), period.title))
         }
     }
-
+    
     private var isConfirming: Binding<Bool> {
         Binding(get: { pendingKeepFiles != nil }, set: {
             if !$0 {
@@ -270,7 +272,7 @@ struct ICloudSyncView: View {
     @Binding var isICloudSyncEnable: Bool
     /// Settings passes it; the first-launch screen leaves it out and shows no Browse button.
     var browse: (() -> Void)?
-
+    
     var body: some View {
         let isSignedOut = FileManager.default.ubiquityIdentityToken == nil
         HStack(spacing: DesignSystem.Spacing.sm) {
@@ -302,7 +304,7 @@ struct ICloudSyncView: View {
 struct DropboxView: View {
     @Binding var isDropboxEnable: Bool
     @Binding var dropboxName: String
-
+    
     var body: some View {
         HStack(spacing: DesignSystem.Spacing.sm) {
             // The account name sits under the title, so a long name wraps instead of crowding the button.
@@ -343,7 +345,7 @@ struct DropboxView: View {
 /// A view component that allows the user to toggle local notifications.
 struct LocalNotificationView: View {
     @Binding var isLocalNotificationEnable: Bool
-
+    
     var body: some View {
         Toggle(isOn: $isLocalNotificationEnable) {
             Text("PushLocalNotification")
@@ -373,7 +375,7 @@ struct LocalNotificationView: View {
         @Previewable @State var dropbox = true
         @Previewable @State var dropboxName = "owner@example.com"
         @Previewable @State var localNotification = true
-
+        
         Form {
             Section {
                 KeepLastCountView(keepLastActionsCount: $keepLast)
@@ -395,10 +397,10 @@ struct LocalNotificationView: View {
         .formStyle(.grouped)
         .frame(width: 480)
     }
-
+    
     #Preview("Keep files confirmation") {
         @Previewable @State var keepFiles = RetentionPeriod.oneYear
-
+        
         Form {
             KeepFilesView(keepFiles: $keepFiles, pendingKeepFiles: .oneWeek, confirm: { _ in }, cancel: {})
         }

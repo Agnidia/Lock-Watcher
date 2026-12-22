@@ -1,7 +1,7 @@
 //
 //  CloudPhotoImageDecoder.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
@@ -14,10 +14,10 @@ import UniformTypeIdentifiers
 enum CloudPhotoImageDecoder {
     /// Above a 6K display capture (20.4 MP) and a 12 MP camera frame; a format ImageIO cannot subsample still decodes to at most about 128 MB.
     static let maxSourcePixels = 32_000_000
-
+    
     static let stillTypes = [UTType.jpeg, .png, .heic].map(\.identifier)
     private static let stillTypeSet = Set(stillTypes)
-
+    
     /// ImageIO accepts the process-wide list only once, so the first status is kept and every later call reports it.
     private static let processWideRestriction: Bool = {
         if #available(iOS 17.2, *) {
@@ -25,14 +25,18 @@ enum CloudPhotoImageDecoder {
         }
         return false
     }()
-
-    /// Keeps every other ImageIO parser out of reach of a crafted iCloud file. Call at launch, before the first decode; false before iOS 17.2.
+    
+    /// Keeps every other ImageIO parser out of reach of a crafted iCloud file. Call at launch, before the first decode.
+    ///
+    /// False before iOS 17.2 or when ImageIO refuses the list; then only the type check in `decode` applies.
     @discardableResult
     static func restrictProcessWideTypes() -> Bool {
         processWideRestriction
     }
-
-    /// Returns nil for anything that is not a plausible still. Thumbnail decoding keeps memory proportional to `maxPixelSize`, not to the source.
+    
+    /// Returns nil for anything that is not a plausible still. Runs off the caller's actor.
+    ///
+    /// `maxPixelSize` bounds the result; `sourcePixelLimit` bounds what a format that cannot be subsampled costs while decoding.
     @concurrent
     static func decode(_ data: Data, maxPixelSize: Int, sourcePixelLimit: Int = CloudPhotoImageDecoder.maxSourcePixels) async -> CGImage? {
         guard maxPixelSize > 0,

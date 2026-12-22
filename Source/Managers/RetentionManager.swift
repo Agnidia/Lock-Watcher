@@ -7,6 +7,7 @@
 
 import Foundation
 
+/// Supplies the current time, so that retention ages can be computed against a fixed clock.
 protocol DateProviding: Sendable {
     var now: Date { get }
 }
@@ -32,25 +33,31 @@ enum LaunchEnvironment {
 /// Runs the "Keep files" rule at launch, after each incident, and when the setting changes.
 @MainActor
 protocol RetentionManaging: AnyObject {
+    /// Fixes the start date, shows the upgrade notice at most once when older files exist, then sweeps.
     func applicationDidLaunch() async
+    /// Under the after-upload period, first removes the record's local files when `report` confirms the
+    /// upload. Always sweeps.
     func incidentRecorded(_ thiefDto: ThiefDto, report: DeliveryReport) async
+    /// Sweeps with the new period.
     func retentionSettingChanged() async
 }
 
+/// Applies the retention setting through a ``RetentionPruning``, and owns the persisted start date
+/// and upgrade-notice flag.
 @MainActor
 final class RetentionManager: RetentionManaging {
     private var settings: AppSettingsProtocol
-
+    
     private let pruner: any RetentionPruning
-
+    
     private let dateProvider: any DateProviding
-
+    
     private let noticePresenter: any RetentionNoticePresenting
-
+    
     private let logger: LogProtocol
-
+    
     private var sweepTask: Task<Void, Never>?
-
+    
     init(settings: AppSettingsProtocol,
          pruner: any RetentionPruning,
          dateProvider: any DateProviding = SystemDateProvider(),
@@ -63,7 +70,7 @@ final class RetentionManager: RetentionManaging {
         self.noticePresenter = noticePresenter
         self.logger = logger
     }
-
+    
     func applicationDidLaunch() async {
         let startDate = ensureStartDate()
         if !settings.retention.isUpgradeNoticeShown {
@@ -76,7 +83,7 @@ final class RetentionManager: RetentionManaging {
         }
         await sweep()
     }
-
+    
     func incidentRecorded(_ thiefDto: ThiefDto, report: DeliveryReport) async {
         if settings.retention.keepFiles == .afterUpload, report.isRemoteUploadConfirmed,
            let stem = (thiefDto.videoURL ?? thiefDto.filePath)?.deletingPathExtension().lastPathComponent
@@ -86,13 +93,13 @@ final class RetentionManager: RetentionManaging {
         }
         await sweep()
     }
-
+    
     func retentionSettingChanged() async {
         await sweep()
     }
-
+    
     // MARK: - private
-
+    
     private func ensureStartDate() -> Date {
         if let startDate = settings.retention.startDate {
             return startDate
@@ -101,7 +108,7 @@ final class RetentionManager: RetentionManaging {
         settings.retention.startDate = now
         return now
     }
-
+    
     /// A newer sweep cancels the running one, so only the latest policy deletes files.
     private func sweep() async {
         sweepTask?.cancel()
@@ -126,8 +133,8 @@ final class RetentionManager: RetentionManaging {
 @MainActor
 final class DisabledRetentionManager: RetentionManaging {
     func applicationDidLaunch() async {}
-
+    
     func incidentRecorded(_ thiefDto: ThiefDto, report: DeliveryReport) async {}
-
+    
     func retentionSettingChanged() async {}
 }

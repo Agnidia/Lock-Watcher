@@ -14,9 +14,9 @@ struct PhotoDetailView: View {
     let library: CloudPhotoLibrary
     let isPro: Bool
     let showPro: () -> Void
-
+    
     @State private var state: CloudPhotoImageState = .loading
-
+    
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -34,7 +34,7 @@ struct PhotoDetailView: View {
                 }
             }
     }
-
+    
     @ViewBuilder
     private var content: some View {
         switch state {
@@ -56,7 +56,7 @@ struct PhotoDetailView: View {
             ContentUnavailableView("PhotoLoadFailedTitle", systemImage: "exclamationmark.triangle", description: Text("PhotoLoadFailedMessage"))
         }
     }
-
+    
     /// The shared copy is the decoded, size-bounded image, so a huge original never lands in memory for a share.
     @ViewBuilder
     private var shareControl: some View {
@@ -79,11 +79,11 @@ struct PhotoDetailView: View {
 /// Pinch, pan and double-tap zoom. A `UIScrollView` gives the native feel (momentum, bounce) that a SwiftUI gesture stack does not.
 private struct ZoomableImage: UIViewRepresentable {
     let image: CGImage
-
+    
     func makeUIView(context: Context) -> ZoomScrollView {
         ZoomScrollView()
     }
-
+    
     func updateUIView(_ view: ZoomScrollView, context: Context) {
         view.imageView.image = UIImage(cgImage: image)
         view.imageView.isAccessibilityElement = true
@@ -94,9 +94,9 @@ private struct ZoomableImage: UIViewRepresentable {
 private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     static let maxZoom: CGFloat = 5
     static let doubleTapZoom: CGFloat = 3
-
+    
     let imageView = UIImageView()
-
+    
     init() {
         super.init(frame: .zero)
         delegate = self
@@ -111,12 +111,12 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         doubleTap.numberOfTapsRequired = 2
         addGestureRecognizer(doubleTap)
     }
-
+    
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
     }
-
+    
     /// Resizes only at scale 1; while zoomed, the scroll view owns the frame.
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -124,11 +124,11 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         imageView.frame = bounds
         contentSize = bounds.size
     }
-
+    
     func viewForZooming(in scrollView: UIScrollView) -> UIView? {
         imageView
     }
-
+    
     @objc
     private func toggleZoom(_ gesture: UITapGestureRecognizer) {
         guard zoomScale == 1 else {
@@ -147,7 +147,7 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
             PhotoDetailView(photo: FixturePhotoSource.photos()[0], library: PreviewModels.photos(), isPro: true, showPro: {})
         }
     }
-
+    
     #Preview("Free") {
         NavigationStack {
             PhotoDetailView(photo: FixturePhotoSource.photos()[0], library: PreviewModels.photos(), isPro: false, showPro: {})

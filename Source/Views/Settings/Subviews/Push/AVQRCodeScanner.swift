@@ -11,15 +11,19 @@ import os
 import SwiftUI
 import Vision
 
+/// Why the scanner cannot start.
 enum QRScannerError: Error, Sendable {
     case cameraUnavailable
 }
 
 /// Camera QR reader; only decoded strings cross isolation.
 protocol QRCodeScanning: Sendable {
-    /// Starts the camera; the stream yields every decoded QR string until `stop()`.
+    /// Starts the camera; the stream yields every decoded QR string until `stop()`, repeats included.
+    /// Throws ``QRScannerError`` when the camera cannot be used.
     func codes() async throws -> AsyncStream<String>
+    /// Stops the camera and finishes the current stream.
     func stop() async
+    /// A layer that shows the live camera; nil when the scanner has no camera surface.
     @MainActor
     func makePreviewLayer() -> CALayer?
 }
@@ -28,11 +32,11 @@ protocol QRCodeScanning: Sendable {
 actor AVQRCodeScanner: QRCodeScanning {
     private static let log = Logger(subsystem: "com.igrsoft.Lock-Watcher", category: "qr-scanner")
     private let queue = DispatchSerialQueue(label: "com.igrsoft.Lock-Watcher.qr-scanner")
-
+    
     nonisolated var unownedExecutor: UnownedSerialExecutor {
         queue.asUnownedSerialExecutor()
     }
-
+    
     /// Shared with the preview layer only; `AVCaptureVideoPreviewLayer` may attach to a session that another queue drives.
     private nonisolated(unsafe) let session = AVCaptureSession()
     /// The preview is created before `codes()` adds the camera input, and its connection exists only after that, so `configure()` mirrors it then.
@@ -40,7 +44,7 @@ actor AVQRCodeScanner: QRCodeScanning {
     private let output = AVCaptureVideoDataOutput()
     private var delegate: FrameDelegate?
     private var isConfigured = false
-
+    
     func codes() throws -> AsyncStream<String> {
         if !isConfigured {
             try configure()
@@ -55,7 +59,7 @@ actor AVQRCodeScanner: QRCodeScanning {
         }
         return stream
     }
-
+    
     func stop() {
         output.setSampleBufferDelegate(nil, queue: nil)
         delegate?.continuation.finish()
@@ -64,7 +68,7 @@ actor AVQRCodeScanner: QRCodeScanning {
             session.stopRunning()
         }
     }
-
+    
     @MainActor
     func makePreviewLayer() -> CALayer? {
         let layer = AVCaptureVideoPreviewLayer(session: session)
@@ -73,14 +77,14 @@ actor AVQRCodeScanner: QRCodeScanning {
         mirrorPreview()
         return layer
     }
-
+    
     /// Shows the camera like a mirror; the frames sent to Vision stay unmirrored, so the QR still decodes.
     private nonisolated func mirrorPreview() {
         guard let connection = previewLayer?.connection, connection.isVideoMirroringSupported else { return }
         connection.automaticallyAdjustsVideoMirroring = false
         connection.isVideoMirrored = true
     }
-
+    
     /// A busy or missing camera (CameraSnap may hold it) throws instead of crashing.
     private func configure() throws {
         guard let device = AVCaptureDevice.default(for: .video) else {
@@ -112,21 +116,21 @@ actor AVQRCodeScanner: QRCodeScanning {
 private final class FrameDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     /// Decoding every frame wastes battery; a QR held in front of the camera stays long enough for a few reads per second.
     private static let minInterval: TimeInterval = 0.25
-
+    
     let continuation: AsyncStream<String>.Continuation
     private var lastScan = Date.distantPast
-
+    
     init(continuation: AsyncStream<String>.Continuation) {
         self.continuation = continuation
     }
-
+    
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date()
         guard now.timeIntervalSince(lastScan) >= Self.minInterval,
               let pixels = CMSampleBufferGetImageBuffer(sampleBuffer)
         else { return }
         lastScan = now
-
+        
         let request = VNDetectBarcodesRequest()
         request.symbologies = [.qr]
         guard (try? VNImageRequestHandler(cvPixelBuffer: pixels).perform([request])) != nil else { return }
@@ -138,9 +142,10 @@ private final class FrameDelegate: NSObject, AVCaptureVideoDataOutputSampleBuffe
     }
 }
 
+/// Hosts the scanner's preview layer; the view stays empty when there is none.
 struct QRScannerPreview: NSViewRepresentable {
     let scanner: any QRCodeScanning
-
+    
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         view.wantsLayer = true
@@ -151,7 +156,7 @@ struct QRScannerPreview: NSViewRepresentable {
         }
         return view
     }
-
+    
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 

@@ -1,7 +1,7 @@
 //
 //  APNsCredentialStore.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
@@ -25,26 +25,36 @@ struct BYOKCredentials: Codable, Sendable, Equatable {
     let privateKeyPEM: String
 }
 
+/// Whether alerts have a device to go to.
 enum PairingStatus: Sendable, Equatable {
     case unpaired
     case paired(PairedDevice)
-    /// APNs reported the token dead (400 BadDeviceToken / 410 Unregistered); the owner must scan a fresh code.
+    /// APNs reported the token dead (400 BadDeviceToken / 410 Unregistered), or the signing topic changed; the owner must scan a fresh code.
     case needsRepair
 }
 
 /// The single source of truth for pairing state; every mutation posts `.pushPairingDidChange`.
 protocol APNsCredentialStoring: Sendable {
+    /// `nil` when unpaired, awaiting repair or the stored item cannot be read.
     func pairedDevice() -> PairedDevice?
+    /// Replaces the pairing and clears the repair flag; throws when the Keychain write fails.
     func savePairedDevice(_ device: PairedDevice) throws
+    /// Drops the pairing and records that the owner must pair again. Keychain failures are ignored.
     func markNeedsRepair()
+    /// Removes the pairing and the repair flag; the own key stays.
     func clearPairing()
+    /// A stored device wins over the repair flag.
     func pairingStatus() -> PairingStatus
+    /// `nil` when no own key is stored or it cannot be read.
     func byokCredentials() -> BYOKCredentials?
+    /// Stores the own key without validating it; throws when the Keychain write fails.
     func saveBYOK(_ credentials: BYOKCredentials) throws
+    /// Removes the own key and ignores Keychain failures.
     func clearBYOK()
 }
 
 extension Notification.Name {
+    /// Posted on the mutating thread, which is not always the main thread.
     static let pushPairingDidChange = Notification.Name("PushPairingDidChange")
 }
 
@@ -58,10 +68,10 @@ final class APNsCredentialStore: APNsCredentialStoring, @unchecked Sendable {
         static let needsRepair = "apns.needsRepair"
         static let byok = "apns.byok"
     }
-
+    
     private let keychain: Keychain
     private let notificationCenter: NotificationCenter
-
+    
     /// Items stay readable after the first unlock because triggers fire while the Mac is locked; they never sync to iCloud.
     init(service: String = "\(Secrets.keychainId).apns", notificationCenter: NotificationCenter = .default) {
         keychain = Keychain(service: service)
@@ -69,55 +79,55 @@ final class APNsCredentialStore: APNsCredentialStoring, @unchecked Sendable {
             .synchronizable(false)
         self.notificationCenter = notificationCenter
     }
-
+    
     func pairedDevice() -> PairedDevice? {
         decode(PairedDevice.self, key: Key.pairedDevice)
     }
-
+    
     func savePairedDevice(_ device: PairedDevice) throws {
         try keychain.set(JSONEncoder().encode(device), key: Key.pairedDevice)
         try? keychain.remove(Key.needsRepair)
         notifyChange()
     }
-
+    
     func markNeedsRepair() {
         try? keychain.remove(Key.pairedDevice)
         try? keychain.set("1", key: Key.needsRepair)
         notifyChange()
     }
-
+    
     func clearPairing() {
         try? keychain.remove(Key.pairedDevice)
         try? keychain.remove(Key.needsRepair)
         notifyChange()
     }
-
+    
     func pairingStatus() -> PairingStatus {
         if let device = pairedDevice() {
             return .paired(device)
         }
         return (try? keychain.getString(Key.needsRepair)) == "1" ? .needsRepair : .unpaired
     }
-
+    
     func byokCredentials() -> BYOKCredentials? {
         decode(BYOKCredentials.self, key: Key.byok)
     }
-
+    
     func saveBYOK(_ credentials: BYOKCredentials) throws {
         try keychain.set(JSONEncoder().encode(credentials), key: Key.byok)
         notifyChange()
     }
-
+    
     func clearBYOK() {
         try? keychain.remove(Key.byok)
         notifyChange()
     }
-
+    
     private func decode<T: Decodable>(_ type: T.Type, key: String) -> T? {
         guard let data = try? keychain.getData(key) else { return nil }
         return try? JSONDecoder().decode(type, from: data)
     }
-
+    
     private func notifyChange() {
         notificationCenter.post(name: .pushPairingDidChange, object: nil)
     }
@@ -128,7 +138,7 @@ struct EmbeddedAPNsKey: Sendable {
     let keyID: String
     let teamID: String
     let privateKeyBase64: String
-
+    
     /// Only development companions register for sandbox, so a Release build resolves no sandbox key and CI leaves it empty in archives.
     static func bundled(for environment: APNsEnvironment) -> EmbeddedAPNsKey {
         switch environment {
@@ -144,18 +154,19 @@ struct EmbeddedAPNsKey: Sendable {
     }
 }
 
-/// Resolution order: the owner's own key when complete, else the embedded key for the device's environment, else `missingConfiguration`.
+/// Resolution order: a stored own key, else the embedded key for the device's environment.
+/// An invalid own key does not fall back: every failure throws `missingConfiguration`.
 struct APNsCredentialsProvider: APNsCredentialsProviding {
     static let missing = NotifierError.missingConfiguration("apns")
-
+    
     let store: any APNsCredentialStoring
     let embeddedKey: @Sendable (APNsEnvironment) -> EmbeddedAPNsKey
     let embeddedTopic: @Sendable () -> String?
-
+    
     static func live(store: any APNsCredentialStoring) -> APNsCredentialsProvider {
         APNsCredentialsProvider(store: store, embeddedKey: { EmbeddedAPNsKey.bundled(for: $0) }, embeddedTopic: { infoPlistTopic() })
     }
-
+    
     func current(for environment: APNsEnvironment) throws -> APNsProviderCredentials {
         if let own = store.byokCredentials() {
             return try Self.make(keyID: own.keyID, teamID: own.teamID, pem: own.privateKeyPEM, topic: own.topic)
@@ -167,26 +178,27 @@ struct APNsCredentialsProvider: APNsCredentialsProviding {
         else { throw Self.missing }
         return try Self.make(keyID: key.keyID, teamID: key.teamID, pem: pem, topic: topic)
     }
-
+    
     /// The topic a scanned pairing code must carry: the own-key topic when set, else the companion bundle ID from Info.plist.
     func expectedTopic() -> String? {
         store.byokCredentials()?.topic ?? embeddedTopic()
     }
-
+    
+    /// Throws ``missing`` unless both identifiers, the topic and the private key are valid.
     static func make(keyID: String, teamID: String, pem: String, topic: String) throws -> APNsProviderCredentials {
         guard isValidIdentifier(keyID), isValidIdentifier(teamID), PairingPayload.isValidTopic(topic),
               let privateKey = privateKey(from: pem)
         else { throw missing }
         return APNsProviderCredentials(keyID: keyID, teamID: teamID, privateKey: privateKey, topic: topic)
     }
-
+    
     /// Key IDs and Team IDs are ten uppercase alphanumerics.
     static func isValidIdentifier(_ value: String) -> Bool {
         value.utf8.count == 10 && value.utf8.allSatisfy {
             (UInt8(ascii: "0") ... UInt8(ascii: "9")).contains($0) || (UInt8(ascii: "A") ... UInt8(ascii: "Z")).contains($0)
         }
     }
-
+    
     /// Accepts the `.p8` text as is, or pasted into a single-line field that dropped its line breaks.
     static func privateKey(from text: String) -> P256.Signing.PrivateKey? {
         if let key = try? P256.Signing.PrivateKey(pemRepresentation: text) {
@@ -196,7 +208,7 @@ struct APNsCredentialsProvider: APNsCredentialsProviding {
         guard let der = Data(base64Encoded: body) else { return nil }
         return try? P256.Signing.PrivateKey(derRepresentation: der)
     }
-
+    
     static func infoPlistTopic() -> String? {
         guard let topic = Bundle.main.object(forInfoDictionaryKey: "LWCompanionBundleIdentifier") as? String, !topic.isEmpty else {
             return nil

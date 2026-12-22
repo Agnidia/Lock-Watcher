@@ -18,11 +18,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case notifications
     case security
     case about
-
+    
     var id: String {
         rawValue
     }
-
+    
     var titleKey: String {
         switch self {
         case .security: "SettingsMenuSecurity"
@@ -34,7 +34,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .about: "SettingsMenuAbout"
         }
     }
-
+    
     var symbol: String {
         switch self {
         case .security: "lock.fill"
@@ -46,7 +46,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .about: "info.circle.fill"
         }
     }
-
+    
     var tint: Color {
         switch self {
         case .security: .blue

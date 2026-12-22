@@ -7,12 +7,11 @@
 
 import SwiftUI
 
+/// The first-launch subset of the settings toggles; each change is saved at once.
 @MainActor
 struct FirstLaunchOptionsView: View {
-    // The view model that provides data and behavior.
-    
     @Environment(FirstLaunchOptionsViewModel.self) var viewModel
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: DesignSystem.Spacing.lg) {
             LaunchAtLoginView()
@@ -20,7 +19,7 @@ struct FirstLaunchOptionsView: View {
             UseSnapshotOnLoginView(isUseSnapshotOnLogin: viewModel.isUseSnapshotOnLogin)
             AddLocationToSnapshotView(addLocationToSnapshot: viewModel.addLocationToSnapshot, requestAuthorization: viewModel.requestSnapshotLocationAuthorization)
             ICloudSyncView(isICloudSyncEnable: viewModel.isICloudSyncEnable)
-
+            
             Divider()
         }
         .accessibilityIdentifier(AccessibilityID.FirstLaunch.optionsContainer)

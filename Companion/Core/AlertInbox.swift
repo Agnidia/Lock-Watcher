@@ -9,12 +9,15 @@ import Foundation
 import Observation
 import os
 
+/// One notification as the inbox keeps it. It is persisted as JSON, so a field added to it must be optional.
 struct ReceivedAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
     /// The notification request identifier; the dedupe key.
     let id: String
     let title: String
     let body: String
+    /// An ``AlertTrigger`` raw value, possibly one this build does not know.
     let trigger: String?
+    /// From the payload, or the delivery time for a notification without one.
     let date: Date
     let latitude: Double?
     let longitude: Double?
@@ -25,7 +28,7 @@ struct ReceivedAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
     var mediaKind: String?
     var host: String?
     var timeZoneID: String?
-
+    
     init(id: String, title: String, body: String, trigger: String?, date: Date, latitude: Double?, longitude: Double?, ip: String?,
          traceRoute: String? = nil, fileName: String? = nil, mediaKind: String? = nil, host: String? = nil, timeZoneID: String? = nil)
     {
@@ -43,7 +46,7 @@ struct ReceivedAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
         self.host = host
         self.timeZoneID = timeZoneID
     }
-
+    
     /// Prefers the shared payload; falls back to the visible notification text when the body is not ours.
     static func parse(identifier: String, userInfo: [AnyHashable: Any], title: String, body: String, deliveredAt: Date) -> ReceivedAlert {
         let payload = decodePayload(userInfo)
@@ -61,7 +64,7 @@ struct ReceivedAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
                              host: payload?.host,
                              timeZoneID: payload?.tz)
     }
-
+    
     static func decodePayload(_ userInfo: [AnyHashable: Any]) -> PushAlertPayload? {
         let object = Dictionary(uniqueKeysWithValues: userInfo.compactMap { key, value in (key as? String).map { ($0, value) } })
         guard JSONSerialization.isValidJSONObject(object), let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
@@ -69,9 +72,11 @@ struct ReceivedAlert: Codable, Sendable, Equatable, Hashable, Identifiable {
     }
 }
 
+/// Storage behind ``AlertInbox``, replaced by memory in previews, screenshots and tests.
 protocol AlertPersisting: Sendable {
     /// Returns an empty list when nothing is stored; throws when stored history exists but cannot be read now.
     func load() throws -> [ReceivedAlert]
+    /// Replaces the stored list. A failure is not reported, so the caller's list stays the source of truth.
     func save(_ alerts: [ReceivedAlert])
 }
 
@@ -80,13 +85,13 @@ protocol AlertPersisting: Sendable {
 /// The process can still start while locked (prewarming), so `load` throws rather than report an empty history it could not read.
 struct FileAlertStore: AlertPersisting {
     static let writeOptions: Data.WritingOptions = [.atomic, .completeFileProtection]
-
+    
     let url: URL
-
+    
     static func applicationSupport() -> FileAlertStore {
         FileAlertStore(url: URL.applicationSupportDirectory.appending(path: "Alerts", directoryHint: .isDirectory).appending(path: "alerts.json"))
     }
-
+    
     func load() throws -> [ReceivedAlert] {
         // Data protection hides file contents, not the directory entry, so a locked file still exists here and then fails the read.
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else { return [] }
@@ -94,28 +99,29 @@ struct FileAlertStore: AlertPersisting {
         // A file that reads but does not decode cannot be recovered, so the next save may replace it.
         return (try? JSONDecoder().decode([ReceivedAlert].self, from: data)) ?? []
     }
-
+    
     func save(_ alerts: [ReceivedAlert]) {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(alerts).write(to: url, options: Self.writeOptions)
         } catch {
-            // The in-memory list stays authoritative; the next ingest writes again.
+            // The in-memory list stays authoritative; the next save writes the whole list again.
         }
     }
 }
 
+/// Keeps nothing across launches. `@unchecked Sendable` is sound because all state sits behind an unfair lock.
 final class InMemoryAlertStore: AlertPersisting, @unchecked Sendable {
     private let state: OSAllocatedUnfairLock<[ReceivedAlert]>
-
+    
     init(alerts: [ReceivedAlert] = []) {
         state = OSAllocatedUnfairLock(initialState: alerts)
     }
-
+    
     func load() -> [ReceivedAlert] {
         state.withLock { $0 }
     }
-
+    
     func save(_ alerts: [ReceivedAlert]) {
         state.withLock { $0 = alerts }
     }
@@ -130,12 +136,14 @@ final class AlertInbox {
     /// Stored and shown for Pro; storage never shrinks when Pro lapses, so renewing brings the history back.
     static let capacity = 999
     static let freeVisibleLimit = 3
-
+    
+    /// The whole stored history; ``visibleAlerts(isPro:)`` applies the plan's limit.
     private(set) var alerts: [ReceivedAlert]
-
+    
     @ObservationIgnored private let store: any AlertPersisting
     @ObservationIgnored private var isHistoryUnread: Bool
-
+    
+    /// A failed load starts the list empty; ``ingest(_:)`` retries it.
     init(store: any AlertPersisting) {
         self.store = store
         do {
@@ -146,15 +154,15 @@ final class AlertInbox {
             isHistoryUnread = true
         }
     }
-
+    
     func visibleAlerts(isPro: Bool) -> [ReceivedAlert] {
         isPro ? alerts : Array(alerts.prefix(Self.freeVisibleLimit))
     }
-
+    
     func hiddenCount(isPro: Bool) -> Int {
         alerts.count - visibleAlerts(isPro: isPro).count
     }
-
+    
     /// Retries unread history first; every activation calls this, so the first one after an unlock merges history before any write.
     func ingest(_ incoming: [ReceivedAlert]) {
         let recovered = reloadHistoryIfUnread()
@@ -162,7 +170,7 @@ final class AlertInbox {
         guard recovered || added, !isHistoryUnread else { return }
         store.save(alerts)
     }
-
+    
     /// Returns true when history loaded and alerts received meanwhile were merged into it, so the merged list needs a save.
     private func reloadHistoryIfUnread() -> Bool {
         guard isHistoryUnread, let stored = try? store.load() else { return false }
@@ -171,7 +179,7 @@ final class AlertInbox {
         alerts = stored
         return merge(receivedMeanwhile)
     }
-
+    
     /// Returns true when at least one alert was new.
     private func merge(_ incoming: [ReceivedAlert]) -> Bool {
         var known = Set(alerts.map(\.id))

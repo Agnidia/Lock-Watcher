@@ -8,6 +8,9 @@
 import AppKit
 import LocalAuthentication
 
+/// Authenticates the owner and remembers a success until the auto-lock timer resets it.
+///
+/// `@unchecked Sendable`: nothing synchronises `isUnlocked`, so calls must not overlap.
 final class AuthenticationManager: @unchecked Sendable {
     private let securityUtil: SecurityUtilProtocol
     private let logger: LogProtocol
@@ -20,7 +23,12 @@ final class AuthenticationManager: @unchecked Sendable {
         self.securityUtil = securityUtil
     }
     
-    /// Returns false if cancelled by user.
+    /// Uses the Local Authentication policy that `settings` selects, or the app password when none is
+    /// selected or the user picks the fallback. Succeeds without a prompt when the app password is
+    /// needed but none is saved.
+    ///
+    /// - Returns: `false` if the user cancels.
+    /// - Throws: On a wrong password or a Local Authentication failure.
     func authenticate(with settings: AuthSettings) async throws -> Bool {
         if isUnlocked {
             return true
@@ -40,7 +48,7 @@ final class AuthenticationManager: @unchecked Sendable {
         return isUnlocked
     }
     
-    /// Returns false if cancelled by user.
+    /// Returns false if cancelled by user, and true without a prompt when no password is saved.
     private func authenticateWithPassword() async throws -> Bool {
         guard securityUtil.hasPassword() else {
             return true
@@ -66,7 +74,8 @@ final class AuthenticationManager: @unchecked Sendable {
         }
     }
     
-    /// Returns false if cancelled by user.
+    /// Returns false if cancelled by user. `policy` only gates availability; the evaluation itself
+    /// uses `.deviceOwnerAuthentication`.
     private func authenticate(with policy: LAPolicy) async throws -> Bool {
         let context = LAContext()
         var error: NSError?
@@ -106,6 +115,7 @@ final class AuthenticationManager: @unchecked Sendable {
         NSLocalizedString("AuthInfo", comment: "")
     }
     
+    /// `nil` means the app password is the only factor.
     private func localAuthPolicy(for settings: AuthSettings) -> LAPolicy? {
         if settings.devicePassword {
             .deviceOwnerAuthentication
@@ -124,6 +134,7 @@ final class AuthenticationManager: @unchecked Sendable {
 }
 
 extension AuthenticationManager {
+    /// Authentication failures raised by this class; `description` is localized.
     enum Failure: Error, CustomStringConvertible {
         case localAuthenticationFailed
         case passwordAuthenticationFailed

@@ -8,7 +8,6 @@
 import CoreLocation
 import Foundation
 
-/// MainActor-isolated trigger closure type
 typealias MainActorTriggerClosure = @MainActor (TriggerType) -> Void
 
 /// Defines a protocol for trigger management.
@@ -17,9 +16,10 @@ typealias MainActorTriggerClosure = @MainActor (TriggerType) -> Void
 ///   interact with `@MainActor` listeners and UI callbacks.
 @MainActor
 protocol TriggerManagerProtocol: Sendable {
-    /// Starts the trigger manager with given settings and an optional trigger block.
+    /// Starts the enabled listeners and stops the disabled ones, so it also applies changed settings.
+    /// `triggerBlock` receives every event except `.onACPower`.
     func start(settings: AppSettingsProtocol?, triggerBlock: @escaping MainActorTriggerClosure)
-
+    
     /// Stops all running triggers.
     func stop()
 }
@@ -34,41 +34,37 @@ typealias ListenerFactory = @MainActor (ListenerName, MacOSLockDetectorProtocol,
 @MainActor
 final class TriggerManager: TriggerManagerProtocol {
     // MARK: - Dependency injection
-
-    /// Holds the application settings.
+    
     private var settings: AppSettingsProtocol?
-
-    /// Logger for module
+    
     private let logger: LogProtocol
-
-    /// The trigger block to call when events occur.
+    
     private var triggerBlock: MainActorTriggerClosure?
-
+    
     private let lockDetector: MacOSLockDetectorProtocol
-
+    
     private let makeListener: ListenerFactory
-
+    
     private let locationAuthorization: LocationAuthorizationProviding
     private var authorizationObservation: LocationAuthorizationObservation?
     private var isWatching = false
-
-    /// Tasks consuming listener streams.
+    
     private var listenerTasks: [ListenerName: Task<Void, Never>] = [:]
-
+    
     /// The delay the current locked-input listener was built with.
     private var lockedInputDelayInUse: Int?
-
+    
     private var currentTriggers: TriggerSettings {
         settings?.triggers ?? TriggerSettings()
     }
-
+    
     /// One listener per name the build ships.
     private lazy var listeners: [ListenerName: BaseListenerProtocol] = Dictionary(
         uniqueKeysWithValues: ListenerName.allCases.compactMap { name in
             buildListener(name).map { (name, $0) }
         }
     )
-
+    
     init(logger: LogProtocol = Log(category: .triggerManager),
          lockDetector: MacOSLockDetectorProtocol = MacOSLockDetector(),
          locationAuthorization: LocationAuthorizationProviding = LocationAuthorizationService(),
@@ -82,7 +78,7 @@ final class TriggerManager: TriggerManagerProtocol {
             self?.reconcileGeofence(status: status)
         }
     }
-
+    
     static func defaultListener(_ name: ListenerName, _ lockDetector: MacOSLockDetectorProtocol, _ triggers: TriggerSettings) -> BaseListenerProtocol? {
         switch name {
         case .onWakeUpListener: WakeUpListener()
@@ -95,21 +91,22 @@ final class TriggerManager: TriggerManagerProtocol {
         case .onLockedInputListener: LockedInputListener(lockDetector: lockDetector, grace: TimeInterval(triggers.lockedInputDelay))
         }
     }
-
+    
     // MARK: - public
-
-    /// Starts all listeners based on provided settings.
+    
+    /// Also rebuilds the locked-input listener when its delay changed. The geofence is not started here:
+    /// the authorization refresh reconciles it.
     func start(settings: AppSettingsProtocol?, triggerBlock: @escaping MainActorTriggerClosure = { _ in }) {
         logger.debug("Starting all triggers")
-
+        
         self.settings = settings
         self.triggerBlock = triggerBlock
         isWatching = true
-
+        
         locationAuthorization.refreshAuthorization()
-
+        
         applyLockedInputDelay()
-
+        
         startListener(.onWakeUpListener, enabled: settings?.triggers.isUseSnapshotOnWakeUp == true)
         startListener(.onWrongPassword, enabled: settings?.triggers.isUseSnapshotOnWrongPassword == true)
         startListener(.onBatteryPowerListener, enabled: settings?.triggers.isUseSnapshotOnSwitchToBatteryPower == true)
@@ -118,52 +115,52 @@ final class TriggerManager: TriggerManagerProtocol {
         startListener(.onDisplayListener, enabled: settings?.triggers.isUseSnapshotOnDisplayAttach == true)
         startListener(.onLockedInputListener, enabled: settings?.triggers.isUseSnapshotOnLockedInput == true)
     }
-
-    /// Stops all active listeners.
+    
     func stop() {
         logger.debug("Stop all triggers")
         isWatching = false
-
+        
         for (_, task) in listenerTasks {
             task.cancel()
         }
         listenerTasks.removeAll()
-
+        
         for listener in listeners.values {
             listener.stop()
         }
     }
-
+    
     // MARK: - private
-
+    
+    /// Runs the geofence only while watching with location authorization. Any other status also turns
+    /// the stored setting off, except while the permission prompt is pending.
     private func reconcileGeofence(status: CLAuthorizationStatus) {
         guard let settings else {
             startListener(.onGeofenceListener, enabled: false)
             return
         }
-
+        
         if status != .authorizedAlways, !(status == .notDetermined && locationAuthorization.isRequestPending), settings.triggers.isUseSnapshotOnLocationChange {
             var triggers = settings.triggers
             triggers.isUseSnapshotOnLocationChange = false
             self.settings?.triggers = triggers
         }
-
+        
         startListener(.onGeofenceListener, enabled: isWatching && status == .authorizedAlways && settings.triggers.isUseSnapshotOnLocationChange)
     }
-
+    
     /// A listener can hold an open stream while `isRunning` is false (geofence without
     /// authorization), so a disabled flag stops any listener that still has a task.
     private func startListener(_ name: ListenerName, enabled: Bool) {
         guard let listener = listeners[name] else { return }
-
+        
         if enabled {
             guard !listener.isRunning else { return }
-
+            
             let stream = listener.start()
             listenerTasks[name]?.cancel()
             listenerTasks[name] = Task { [weak self] in
                 for await (listenerName, triggerType) in stream {
-                    // Already on MainActor, call directly
                     if triggerType != .onACPower {
                         self?.triggerBlock?(triggerType)
                     }
@@ -178,25 +175,25 @@ final class TriggerManager: TriggerManagerProtocol {
             }
         }
     }
-
+    
     /// A fresh instance stays unarmed until the next lock, which bounds most listeners to one fire per lock period;
     /// a listener that re-arms itself is kept, so its own state rules out a second fire for one input.
     private func listenerDidFire(_ name: ListenerName) {
         guard listeners[name]?.keepsRunningAfterEvent != true else { return }
         restartListener(type: name)
     }
-
+    
     /// Replaces a listener with a fresh instance after it yields.
     private func restartListener(type: ListenerName) {
         listenerTasks[type]?.cancel()
         listenerTasks[type] = nil
         listeners[type]?.stop()
-
+        
         listeners[type] = buildListener(type)
         let geofenceAllowed = type != .onGeofenceListener || (isWatching && locationAuthorization.authorizationStatus == .authorizedAlways && currentTriggers.isUseSnapshotOnLocationChange)
         startListener(type, enabled: geofenceAllowed)
     }
-
+    
     private func buildListener(_ name: ListenerName) -> BaseListenerProtocol? {
         let triggers = currentTriggers
         if name == .onLockedInputListener {
@@ -204,11 +201,11 @@ final class TriggerManager: TriggerManagerProtocol {
         }
         return makeListener(name, lockDetector, triggers)
     }
-
+    
     /// The delay is fixed per listener instance, so a changed value replaces the listener; `startListener` then starts it if enabled.
     private func applyLockedInputDelay() {
         guard let inUse = lockedInputDelayInUse, inUse != currentTriggers.lockedInputDelay else { return }
-
+        
         listenerTasks.removeValue(forKey: .onLockedInputListener)?.cancel()
         listeners[.onLockedInputListener]?.stop()
         listeners[.onLockedInputListener] = buildListener(.onLockedInputListener)

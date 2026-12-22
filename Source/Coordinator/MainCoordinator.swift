@@ -13,25 +13,21 @@ import SwiftUI
 final class MainCoordinator: BaseCoordinatorProtocol {
     // MARK: - Dependency Injection
     
-    /// Configuration settings for the application.
     private var settings: AppSettingsProtocol
     
     private let authManager: AuthenticationManager
     
-    /// Likely manages data or tasks related to unauthorized access.
+    /// Captures and records incidents; shared with the view models this coordinator creates.
     private var thiefManager: ThiefManagerProtocol
     
     private let locationAuthorization: LocationAuthorizationProviding
     
     // MARK: - Variables
     
-    /// ViewModel for the main view.
     private lazy var mainViewModel = MainViewModel(thiefManager: thiefManager)
     
-    /// Logger instance for this module.
     private let logger: LogProtocol
     
-    /// Popover displayed from the status bar icon.
     @MainActor
     private lazy var mainPopover: NSPopover = {
         let popover = NSPopover()
@@ -45,21 +41,13 @@ final class MainCoordinator: BaseCoordinatorProtocol {
         return popover
     }()
     
-    /// Status bar button that connects to the popover to display the main window.
     private let statusBarButton: NSStatusBarButton
     
-    /// Window displayed during the application's first launch.
     private var firstLaunchWindow: NSWindow?
     
     // MARK: - Initialiser
     
-    /// Initializes a new `MainCoordinator`.
-    ///
-    /// - Parameters:
-    ///     - logger: Logger instance.
-    ///     - settings: Application settings.
-    ///     - thiefManager: Manager related to unauthorized access.
-    ///     - statusBarButton: Status bar button to toggle the main window.
+    /// `locationAuthorization` is passed on to the first-launch window, which asks for location access.
     init(logger: LogProtocol = Log(category: .coordinator), settings: AppSettingsProtocol, thiefManager: ThiefManagerProtocol, statusBarButton: NSStatusBarButton, securityUtil: SecurityUtilProtocol, locationAuthorization: LocationAuthorizationProviding = LocationAuthorizationService()) {
         self.logger = logger
         self.settings = settings
@@ -71,7 +59,8 @@ final class MainCoordinator: BaseCoordinatorProtocol {
     
     // MARK: - Public Functions
     
-    /// Displays the main window after showing a security access alert.
+    /// Authenticates when protection is on, then opens the popover and resets the status icon.
+    /// Returns before the popover appears.
     func displayMainWindow() {
         Task { @MainActor in
             if await authenticateIfNeeded() {
@@ -81,6 +70,8 @@ final class MainCoordinator: BaseCoordinatorProtocol {
         }
     }
     
+    /// Fails closed: a cancel returns false, and a thrown error is presented and returns false.
+    /// Known gap: with no saved password and no biometry, ``AuthenticationManager`` lets the user in.
     private func authenticateIfNeeded() async -> Bool {
         if !settings.options.isProtected {
             return true
@@ -94,12 +85,10 @@ final class MainCoordinator: BaseCoordinatorProtocol {
         }
     }
     
-    /// Closes the main window.
     func closeMainWindow() {
         closePopover(statusBarButton)
     }
     
-    /// Toggles the visibility of the main window.
     func toggleMainWindow() {
         if mainPopover.isShown {
             closeMainWindow()
@@ -109,8 +98,9 @@ final class MainCoordinator: BaseCoordinatorProtocol {
     }
     
     /// Displays a window on the first launch of the app.
+    /// The first-launch flag is cleared before the window opens, so a quit during setup does not show it again.
     ///
-    /// - Parameter closeClosure: Callback executed when the window is closed.
+    /// - Parameter closeClosure: Invoked when setup succeeds and the window closes itself.
     func displayFirstLaunchWindowIfNeed(closeClosure: @escaping Commons.EmptyClosure) {
         if settings.options.isFirstLaunch {
             settings.options.isFirstLaunch = false
@@ -130,7 +120,6 @@ final class MainCoordinator: BaseCoordinatorProtocol {
         }
     }
     
-    /// Displays the settings window.
     func displaySettingsWindow() {
         NSApplication.displaySettingsWindow()
     }

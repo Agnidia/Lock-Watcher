@@ -18,7 +18,7 @@ enum SnapshotQuality: Int, Codable, CaseIterable, Sendable {
     case medium = 50
     case high = 75
     case original = 100
-
+    
     /// The compression factor suitable for `NSBitmapImageRep` JPEG encoding (0.0–1.0).
     var compressionFactor: CGFloat {
         CGFloat(rawValue) / 100.0
@@ -26,20 +26,19 @@ enum SnapshotQuality: Int, Codable, CaseIterable, Sendable {
 }
 
 /// Groups the capture preferences: output type, video length, output size and JPEG quality.
-///
 struct SnapshotSettings: Codable, Equatable {
     /// Video lengths, in seconds, that CameraSnap accepts.
     static let videoDurationRange = 1 ... 5
-
+    
     /// Photo or video. Default: `.photo`.
     var outputType: CaptureOutputType = .photo
-
+    
     /// Video length in seconds; valid only inside `videoDurationRange`. Default: 3.
     var videoDuration: Int = 3
-
+    
     /// Passed unchanged to CameraSnap as both the image and the video size. Default: `.original`.
     var outputSize: CameraSnapConfiguration.OutputSize = .original
-
+    
     /// JPEG compression quality for photos. Default: `.high` (75%).
     var quality: SnapshotQuality = .high
 }
@@ -65,9 +64,9 @@ enum RetentionPeriod: String, Codable, CaseIterable, Sendable {
     case oneWeek
     /// Deletes a record's files once every enabled iCloud/Dropbox upload confirms; otherwise the 1-week rule applies.
     case afterUpload
-
+    
     private static let day: TimeInterval = 24 * 60 * 60
-
+    
     /// Fixed day counts, so the sweep does not depend on the calendar or the time zone.
     var maxAge: TimeInterval {
         switch self {
@@ -76,7 +75,7 @@ enum RetentionPeriod: String, Codable, CaseIterable, Sendable {
         case .oneWeek, .afterUpload: 7 * Self.day
         }
     }
-
+    
     /// The localized picker title.
     var title: String {
         switch self {
@@ -89,17 +88,16 @@ enum RetentionPeriod: String, Codable, CaseIterable, Sendable {
 }
 
 /// Retention preference plus the one-time upgrade state that `RetentionManager` keeps.
-///
 struct RetentionSettings: Codable, Equatable {
     /// The "Keep files" period. Default: one week.
     var keepFiles: RetentionPeriod = .oneWeek
-
+    
     /// Set on the first launch of the retention-aware version; older files age from this date, not from their capture date.
     var startDate: Date?
-
+    
     /// True once the upgrade notice was considered, so it shows at most once.
     var isUpgradeNoticeShown = false
-
+    
     /// Resets the user's period but keeps the one-time upgrade state, so a reset never re-shows the notice.
     func resettingPreference() -> RetentionSettings {
         RetentionSettings(startDate: startDate, isUpgradeNoticeShown: isUpgradeNoticeShown)
@@ -107,17 +105,18 @@ struct RetentionSettings: Codable, Equatable {
 }
 
 /// Represents UI settings to manage and store the state of user interface elements.
-///
 struct UISettings: Codable, Equatable {
     /// Raw value of the settings page the user left open last; optional so a stored `ui` block without it still decodes.
     var lastSettingsPage: String?
-
+    
     /// When the one-time invitation to get the iPhone companion was shown; optional so a stored `ui` block without it still decodes.
     var companionPromptShownAt: Date?
 }
 
 /// Represents the options/settings related to the application's behavior.
 ///
+/// Known gap: decoding is synthesized, so a stored block that lacks any key, one of ``authSettings``
+/// included, reads as all defaults, which turns protection off.
 struct OptionsSettings: Codable, Equatable {
     /// Indicates whether the application is being launched for the first time.
     var isFirstLaunch: Bool = true
@@ -145,6 +144,7 @@ struct OptionsSettings: Codable, Equatable {
     var authSettings: AuthSettings = .init()
 }
 
+/// Which system authentication unlocks a protected app; all false means the app password.
 struct AuthSettings: Codable, Equatable {
     var biometrics = false
     var watch = false
@@ -160,7 +160,6 @@ struct AuthSettings: Codable, Equatable {
 }
 
 /// Represents the triggers for capturing snapshots based on various events.
-///
 struct TriggerSettings: Codable, Equatable {
     /// Capture a snapshot when the device wakes up.
     var isUseSnapshotOnWakeUp: Bool = true
@@ -176,21 +175,21 @@ struct TriggerSettings: Codable, Equatable {
     
     /// Capture a snapshot when a USB device is mounted.
     var isUseSnapshotOnUSBMount: Bool = false
-
+    
     /// Capture a snapshot when a display is attached while the session is locked.
     var isUseSnapshotOnDisplayAttach: Bool = false
-
+    
     /// Capture a snapshot when the Mac moves while the session is locked.
     var isUseSnapshotOnLocationChange: Bool = false
-
+    
     /// Capture a snapshot on keyboard or mouse input while the session is locked.
     var isUseSnapshotOnLockedInput: Bool = false
-
+    
     /// Seconds the session must stay locked after locked input before the snapshot; valid only inside `lockedInputDelayRange`.
     var lockedInputDelay: Int = 10
-
+    
     static let lockedInputDelayRange = 0 ... 10
-
+    
     static func clampedLockedInputDelay(_ seconds: Int) -> Int {
         min(max(seconds, lockedInputDelayRange.lowerBound), lockedInputDelayRange.upperBound)
     }
@@ -214,7 +213,6 @@ extension TriggerSettings {
 }
 
 /// Represents settings related to synchronization and storage of snapshots.
-///
 struct SyncSettings: Codable, Equatable {
     /// Determines if snapshots should be saved to disk.
     var isSaveSnapshotToDisk: Bool = false
@@ -236,7 +234,7 @@ struct SyncSettings: Codable, Equatable {
     
     /// Determines if a local notification should be used for snapshots.
     var isUseSnapshotLocalNotification: Bool = false
-
+    
     /// Sends each record as an APNs alert to the paired iPhone.
     var isSendPushEnable: Bool = false
 }
@@ -265,7 +263,7 @@ protocol AppSettingsProtocol {
     /// Flag to enable/disable image capture debugging.
     static var isImageCaptureDebug: Bool { get }
     
-    /// The count of successful launches to determine if it's the app's first launch.
+    /// Seconds the first-launch success screen counts down before it closes.
     static var firstLaunchSuccessCount: Int { get }
     
     /// Options/settings related to the application's behavior.
@@ -276,32 +274,33 @@ protocol AppSettingsProtocol {
     
     /// Settings related to synchronization and storage of snapshots.
     var sync: SyncSettings { get set }
-
+    
     /// Capture output settings.
     var snapshot: SnapshotSettings { get set }
-
+    
     /// Local file retention settings.
     var retention: RetentionSettings { get set }
-
+    
     /// Settings to manage and store the state of user interface elements.
     var ui: UISettings { get set }
     
-    /// Resets all settings to their default values.
+    /// Resets every group; ``RetentionSettings`` keeps its one-time upgrade state.
     func resetToDefaults()
 }
 
 /// Class responsible for managing all settings of the application and storing them in UserDefaults.
+/// Each group has its own key. Every read decodes the group, and every write re-encodes all of it.
 final class AppSettings: AppSettingsProtocol {
 #if NON_MAS_CONFIG
     static let isMASBuild: Bool = false
 #else
     static let isMASBuild: Bool = true
 #endif
-    
+
     /// Debug flag to check image capturing functionality.
     static let isImageCaptureDebug: Bool = false
     
-    /// The default count for successful launches.
+    /// Seconds the first-launch success screen counts down before it closes.
     static let firstLaunchSuccessCount = 15
     
     /// Application's behavior settings.
@@ -315,20 +314,20 @@ final class AppSettings: AppSettingsProtocol {
     /// Settings for syncing and storing snapshots.
     @UserDefault("SyncSettings", defaultValue: SyncSettings())
     var sync: SyncSettings
-
+    
     /// Capture output settings.
     @UserDefault("SnapshotSettings", defaultValue: SnapshotSettings())
     var snapshot: SnapshotSettings
-
+    
     /// Local file retention settings; a separate key so older stored groups decode unchanged.
     @UserDefault("RetentionSettings", defaultValue: RetentionSettings())
     var retention: RetentionSettings
-
+    
     /// UI settings to remember the state of user interface elements.
     @UserDefault("UISettings", defaultValue: UISettings())
     var ui: UISettings
     
-    /// Resets all settings to their default values.
+    /// Resets every group; ``RetentionSettings`` keeps its one-time upgrade state.
     func resetToDefaults() {
         options = OptionsSettings()
         triggers = TriggerSettings()
@@ -341,26 +340,25 @@ final class AppSettings: AppSettingsProtocol {
 
 #if DEBUG
     /// class for Preview
-    ///
     final class AppSettingsPreview: AppSettingsProtocol {
         static let isMASBuild: Bool = true
-
+        
         static let isImageCaptureDebug: Bool = true
-
+        
         static let firstLaunchSuccessCount: Int = 15
-
+        
         var options: OptionsSettings = .init()
-
+        
         var triggers: TriggerSettings = .init()
-
+        
         var sync: SyncSettings = .init()
-
+        
         var snapshot: SnapshotSettings = .init()
-
+        
         var retention: RetentionSettings = .init()
-
+        
         var ui: UISettings = .init()
-
+        
         func resetToDefaults() {
             options = OptionsSettings()
             triggers = TriggerSettings()

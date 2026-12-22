@@ -12,7 +12,7 @@ import AppKit
 /// `@MainActor` isolation ensures all UI operations occur on the main thread.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    /// Represents general settings for the application.
+    /// Owns the app's object graph; the delegate callbacks are forwarded to it.
     let viewModel: AppDelegateModelProtocol
     
     init(viewModel: AppDelegateModelProtocol) {
@@ -23,12 +23,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.init(viewModel: AppDelegateModel())
     }
     
-    /// Called after the application finishes launching. Sets up theme and displays relevant windows.
     func applicationDidFinishLaunching(_ notification: Notification) {
         viewModel.setup(with: notification)
     }
     
     /// Handles URLs passed to the application upon opening.
+    /// Only the Dropbox OAuth callback is acted on; other URLs are ignored.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard viewModel.checkDropboxAuth(urls: urls) == false else { return }
     }

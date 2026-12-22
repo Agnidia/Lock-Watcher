@@ -10,32 +10,27 @@ import Observation
 import SwiftUI
 
 /// A view model that manages the data related to the last detected thief and associated images.
+/// Images are newest first. Every history change, a removal included, selects the newest one again.
 @Observable
 @MainActor
 final class LastThiefDetectionViewModel {
     // MARK: - Dependency Injection
-
-    /// An object that conforms to `DatabaseManagerProtocol`, responsible for database interactions.
+    
     var databaseManager: any DatabaseManagerProtocol
-
+    
     // MARK: - Variables
-
-    /// The selected item from the list of latest images.
+    
     var selectedItem: DatabaseDto?
-
-    /// A list of the latest images related to the last detected thief.
+    
     var latestImages: [DatabaseDto] = .init()
-
+    
     // MARK: - Combine
-
+    
     /// A collection of Combine cancellables for managing subscriptions.
     /// Ignored by observation as it's internal infrastructure.
     @ObservationIgnored
     private var cancellables = Set<AnyCancellable>()
     
-    /// Initializes the view model with a given database manager.
-    ///
-    /// - Parameter databaseManager: The database manager object.
     init(databaseManager: any DatabaseManagerProtocol) {
         self.databaseManager = databaseManager
         setupPublishers()
@@ -44,6 +39,7 @@ final class LastThiefDetectionViewModel {
     // MARK: Public Methods
     
     /// Handles the action of pressing the close button on a cell in the list.
+    /// Removes the history record only; its files stay on disk.
     ///
     /// - Parameter dto: The `DatabaseDto` object associated with the cell.
     func remove(_ dto: DatabaseDto) {
@@ -52,9 +48,7 @@ final class LastThiefDetectionViewModel {
     
     // MARK: Private Methods
     
-    /// Sets up Combine publishers to listen to changes in the database.
     private func setupPublishers() {
-        // Subscribes to changes when a new image is added to the database.
         databaseManager.latestImagesPublisher.sink { [weak self] dtos in
             self?.update(list: dtos)
         }

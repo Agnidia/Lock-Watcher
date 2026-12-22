@@ -10,7 +10,7 @@ import Foundation
 
 /// `FileSystemUtilProtocol` provides an interface for storing images on the local file system.
 protocol FileSystemUtilProtocol {
-    /// Store the provided image in the file system.
+    /// Store the provided image in the file system, overwriting a file with the same key.
     ///
     /// - Parameters:
     ///   - image: The `NSImage` to be stored.
@@ -18,10 +18,10 @@ protocol FileSystemUtilProtocol {
     ///   - quality: JPEG compression factor (0.0–1.0). Default is 0.75.
     /// - Returns: The URL where the image is stored, or nil if there was an error.
     func store(image: NSImage, forKey key: String, quality: CGFloat) -> URL?
-
+    
     /// The folder that holds every incident file; nil when the Documents folder is unavailable.
     var incidentDirectory: URL? { get }
-
+    
     /// The `<key>.mov` path in the incident folder, creating the folder if needed; writes no file.
     func movieURL(forKey key: String) -> URL?
 }
@@ -36,17 +36,13 @@ extension FileSystemUtilProtocol {
 public final class FileSystemUtil: FileSystemUtilProtocol {
     // MARK: - Dependency Injection
     
-    /// A logger instance for logging various events and errors.
     private let logger: LogProtocol
     
-    /// A name of folder in Documents directory
     private let dirName: String
     
     // MARK: - Initialiser
     
-    /// Initializes a new `FileSystemUtil`.
-    ///
-    /// - Parameter logger: A logger instance. Defaults to a logger with the category `.fileSystem`.
+    /// `dirName` is the folder inside Documents that receives the captures.
     init(dirName: String = "Lock-Watcher", logger: LogProtocol = Log(category: .fileSystem)) {
         self.dirName = dirName
         self.logger = logger
@@ -86,13 +82,13 @@ public final class FileSystemUtil: FileSystemUtilProtocol {
     var incidentDirectory: URL? {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent(dirName)
     }
-
+    
     func movieURL(forKey key: String) -> URL? {
         createdIncidentDirectory()?.appendingPathComponent(key, conformingTo: .quickTimeMovie)
     }
-
+    
     // MARK: - Private helper methods
-
+    
     /// Generate a file path based on a given trigger key. This file path points to a jpeg file under the "Lock-Watcher" directory in the user's documents.
     ///
     /// - Parameter key: The unique trigger key.
@@ -100,12 +96,12 @@ public final class FileSystemUtil: FileSystemUtilProtocol {
     private func filePath(forKey key: String) -> URL? {
         createdIncidentDirectory()?.appendingPathComponent(key, conformingTo: .jpeg)
     }
-
+    
     private func createdIncidentDirectory() -> URL? {
         guard let dirURL = incidentDirectory else {
             return nil
         }
-
+        
         let fileManager = FileManager.default
         if fileManager.fileExists(atPath: dirURL.path) == false {
             do {
@@ -115,7 +111,7 @@ public final class FileSystemUtil: FileSystemUtilProtocol {
                 return nil
             }
         }
-
+        
         return dirURL
     }
 }

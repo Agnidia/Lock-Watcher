@@ -8,23 +8,7 @@
 import Combine
 import Foundation
 
-/// A property wrapper that enables seamless storage and retrieval of Codable objects in UserDefaults.
-///
-/// When wrapped around a property, this property wrapper will automatically store the property's value in UserDefaults
-/// whenever it's set, and retrieve it whenever it's accessed. The property will behave like a normal property to external
-/// code.
-///
-/// - Example:
-/// ```swift
-/// @UserDefault("user", defaultValue: User.default)
-/// var user: User
-/// ```
-/// With this declaration, every time `user` is set, its value will be stored in UserDefaults, and every time it's accessed,
-/// its value will be retrieved from UserDefaults.
-///
-/// The `UserDefault` property wrapper uses the Codable protocol to encode and decode custom objects into and out of UserDefaults.
-/// This makes it possible to store custom objects in UserDefaults as long as they conform to the Codable protocol.
-///
+/// Stores a Codable value as JSON data in UserDefaults on every set, and decodes it on every get.
 @propertyWrapper
 struct UserDefault<T: Codable> {
     let key: String
@@ -32,12 +16,7 @@ struct UserDefault<T: Codable> {
     
     private let userDefaults: UserDefaults
     
-    /// Initializes a new UserDefault property wrapper.
-    ///
-    /// - Parameters:
-    ///   - key: The key under which the value is stored in UserDefaults.
-    ///   - defaultValue: The default value to use if UserDefaults doesn't have a value for the specified key.
-    ///
+    /// `userDefaults` is the app's own suite by default, not `.standard`.
     init(_ key: String, defaultValue: T, userDefaults: UserDefaults = UserDefaults(suiteName: Secrets.userDefaultsId)!) {
         self.key = key
         self.defaultValue = defaultValue
@@ -45,9 +24,7 @@ struct UserDefault<T: Codable> {
         self.userDefaults = userDefaults
     }
     
-    /// The current value of the property.
-    ///
-    /// When this value is accessed, it's retrieved from UserDefaults, and when it's set, it's stored in UserDefaults.
+    /// A value that cannot be decoded reads as `defaultValue`; encode and decode errors are only printed.
     var wrappedValue: T {
         get {
             if let data = userDefaults.object(forKey: key) as? Data {

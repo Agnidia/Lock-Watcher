@@ -55,9 +55,6 @@
     /* add the object to the mail app  */
     [[mail outgoingMessages] addObject:emailMessage];
     
-    /* set the sender, show the message */
-    //emailMessage.visible = NO;
-    
     /* Test for errors */
     if ([mail lastError] != nil) {
         return;

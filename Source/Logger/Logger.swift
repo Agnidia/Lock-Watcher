@@ -10,6 +10,7 @@ import os
 
 /// `Log` provides structured logging capabilities across different categories of the application.
 /// This structure aids in categorizing and filtering logs based on their types.
+/// Messages reach `os.Logger` as interpolated strings with default privacy, so the unified log redacts them.
 struct Log {
     /// `Category` enumerates various log types.
     /// Each case represents a specific category, making it easy to segregate and filter logs.
@@ -30,7 +31,7 @@ struct Log {
         case displayListener
         case geofenceListener
         case lockedInputListener
-
+        
         case thiefManager
         case triggerManager
         case notificationManager
@@ -50,11 +51,8 @@ struct Log {
     /// It provides a namespace for your logs, making them easier to identify and filter.
     private static let subsystem = Bundle.main.bundleIdentifier!
     
-    /// The logger instance from the OS logging system.
     private let logger: Logger
     
-    /// Initializes a new `Log` instance for a given category.
-    /// - Parameter category: The category for which the log will be generated.
     init(category: Category) {
         logger = Logger(subsystem: Log.subsystem, category: category.rawValue)
     }

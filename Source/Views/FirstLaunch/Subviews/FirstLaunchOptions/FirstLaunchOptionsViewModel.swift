@@ -12,42 +12,41 @@ import SwiftUI
 @Observable
 @MainActor
 final class FirstLaunchOptionsViewModel {
-    /// The application settings.
-    /// Ignored by observation as changes are tracked via bindings.
+    /// The application settings; the bindings below write straight through to them.
     var settings: AppSettingsProtocol
-
+    
     private let locationAuthorization: LocationAuthorizationProviding
-
+    
     init(settings: AppSettingsProtocol, locationAuthorization: LocationAuthorizationProviding = LocationAuthorizationService()) {
         self.settings = settings
         self.locationAuthorization = locationAuthorization
     }
-
+    
     func requestSnapshotLocationAuthorization(completion: @escaping @MainActor (Bool) -> Void) {
         locationAuthorization.requestAuthorization(completion: completion)
     }
-
+    
     var isUseSnapshotOnWakeUp: Binding<Bool> {
         Binding<Bool>(
             get: { self.settings.triggers.isUseSnapshotOnWakeUp },
             set: { self.settings.triggers.isUseSnapshotOnWakeUp = $0 }
         )
     }
-
+    
     var isUseSnapshotOnLogin: Binding<Bool> {
         Binding<Bool>(
             get: { self.settings.triggers.isUseSnapshotOnLogin },
             set: { self.settings.triggers.isUseSnapshotOnLogin = $0 }
         )
     }
-
+    
     var addLocationToSnapshot: Binding<Bool> {
         Binding<Bool>(
             get: { self.settings.options.addLocationToSnapshot },
             set: { self.settings.options.addLocationToSnapshot = $0 }
         )
     }
-
+    
     var isICloudSyncEnable: Binding<Bool> {
         Binding<Bool>(
             get: { self.settings.sync.isICloudSyncEnable },

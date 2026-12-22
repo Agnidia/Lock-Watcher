@@ -20,32 +20,26 @@ final class FirstLaunchProgressViewModel {
         case state1 = "sun.min.fill"
         case state2 = "sun.max"
         case state3 = "sun.max.fill"
-
-        /// An array of all available positions for the animation.
+        
         static let allValues = [state0, state1, state2, state3]
     }
-
-    /// Private integer representing the index of the current animation position.
+    
     private var pos: Int = .zero
-
-    /// The current animation position from the `Positions` enum.
+    
     var position: Positions = .allValues[0]
-
-    /// The frame size for the associated view, used to layout subviews appropriately.
+    
     var frameSize: CGSize
     
-    /// Initializes a new instance of the view model with the given frame size.
-    /// - Parameter frameSize: The size of the frame in which the animations are displayed.
     init(frameSize: CGSize) {
         self.frameSize = frameSize
     }
     
-    /// Timer for animation.
     private var animationTimer: Timer?
-
+    
     /// Starts the animation sequence, transitioning through each position in the `Positions` enum.
     ///
     /// The animation will loop indefinitely, cycling through the positions at a quarter-second interval.
+    /// Only ``stopAnimation()`` invalidates the timer; releasing the model or starting again leaves it running.
     func startAnimation() {
         animationTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -53,13 +47,12 @@ final class FirstLaunchProgressViewModel {
             }
         }
     }
-
-    /// Stops the animation.
+    
     func stopAnimation() {
         animationTimer?.invalidate()
         animationTimer = nil
     }
-
+    
     private func animate() {
         self.pos += 1
         var pos = pos

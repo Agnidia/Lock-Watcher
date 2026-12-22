@@ -21,9 +21,8 @@ extension TriggerType {
 
 /// Represents a data object that captures information during a trigger action.
 /// This object might be used when there's suspicion of unauthorized access or other security breaches.
-///
 public final class ThiefDto: Equatable, Sendable {
-    /// Equatability implementation for the ThiefDto class.
+    /// Records are equal when their dates match; no other field is compared.
     public static func == (lhs: ThiefDto, rhs: ThiefDto) -> Bool {
         lhs.date == rhs.date
     }
@@ -38,24 +37,21 @@ public final class ThiefDto: Equatable, Sendable {
     /// Trace route provides a sequence of routes that network packets take when moving between source and destination.
     let traceRoute: String?
     
-    /// The type of trigger that caused the action.
     let triggerType: TriggerType
     
-    /// An image taken from the device's camera during the trigger action.
     let snapshot: NSImage?
     
     /// The file location where the image is stored; for a video record this is the poster still.
     let filePath: URL?
-
+    
     /// The recorded movie, when the output type is video.
     let videoURL: URL?
-
+    
     /// The JPEG compression factor used when encoding this snapshot (0.0–1.0).
     let compressionFactor: CGFloat
-
-    /// The date and time when the trigger action occurred.
+    
     let date: Date
-
+    
     init(triggerType: TriggerType, coordinate: CLLocationCoordinate2D? = nil, ipAddress: String? = nil, traceRoute: String? = nil, snapshot: NSImage? = nil, filePath: URL? = nil, videoURL: URL? = nil, compressionFactor: CGFloat = SnapshotQuality.high.compressionFactor, date: Date = .init()) {
         self.coordinate = coordinate
         self.ipAddress = ipAddress
@@ -75,35 +71,29 @@ public final class ThiefDto: Equatable, Sendable {
         }
         return filePath.map { .photo(still: $0) }
     }
-
-    /// Provides a textual description of the ThiefDto object.
-    /// It's useful for logging or presenting the data to the user in a readable format.
-    ///
+    
+    /// Coordinate, IP address and trace route, one item per line, for stamping onto an uploaded image.
+    /// The result is personal data: keep it out of logs.
     func description() -> String {
         var objects = [String]()
         
-        // Format the coordinate into a string representation.
         if let coordinate {
             var info = String(describing: coordinate)
             
-            // Extracts coordinate details from the description string.
             if let coordinatesItems = info.matches(for: "\\((.*?)\\)"), let coordinates = coordinatesItems.first  {
                 info = coordinates
             }
             objects.append(info)
         }
         
-        // Adds the IP address to the description if available.
         if let ipAddress {
             objects.append("ip: \(ipAddress)")
         }
         
-        // Adds the trace route to the description if available.
         if let traceRoute {
             objects.append(traceRoute)
         }
         
-        // Combines and returns the formatted information as a single string.
         return objects.joined(separator: "\n")
     }
 }

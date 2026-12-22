@@ -10,6 +10,7 @@ import AppKit
 /// Shows the invitation to install and pair the iPhone companion.
 @MainActor
 protocol CompanionPromptPresenting {
+    /// Returns without waiting for the user's answer.
     func presentCompanionPrompt()
 }
 
@@ -18,19 +19,19 @@ protocol CompanionPromptPresenting {
 final class CompanionPromptManager {
     /// How long after launch the invitation waits, so it never competes with first-launch setup.
     nonisolated static let delay: Duration = .seconds(60)
-
+    
     private var settings: AppSettingsProtocol
-
+    
     private let store: any APNsCredentialStoring
-
+    
     private let presenter: any CompanionPromptPresenting
-
+    
     private let now: () -> Date
-
+    
     private let delay: Duration
-
+    
     private var task: Task<Void, Never>?
-
+    
     init(settings: AppSettingsProtocol,
          store: any APNsCredentialStoring,
          presenter: any CompanionPromptPresenting,
@@ -43,7 +44,7 @@ final class CompanionPromptManager {
         self.delay = delay
         self.now = now
     }
-
+    
     /// Starts the wait. A second call, or a launch where the prompt is already done, starts nothing.
     func applicationDidLaunch() {
         guard task == nil, settings.ui.companionPromptShownAt == nil else { return }
@@ -53,13 +54,15 @@ final class CompanionPromptManager {
             await self?.evaluate()
         }
     }
-
+    
+    /// Abandons a pending wait, so a later `applicationDidLaunch()` starts a new one.
     func cancel() {
         task?.cancel()
         task = nil
     }
-
-    /// Returns true when the invitation was shown.
+    
+    /// Shows the invitation if it was never shown and no iPhone is paired; a pairing that awaits repair
+    /// does not count as unpaired. Returns true when the invitation was shown.
     @discardableResult
     func evaluate() async -> Bool {
         guard settings.ui.companionPromptShownAt == nil, await Self.pairingStatus(of: store) == .unpaired else { return false }
@@ -68,7 +71,7 @@ final class CompanionPromptManager {
         presenter.presentCompanionPrompt()
         return true
     }
-
+    
     /// Reads the Keychain off the main actor, because Security blocks the calling thread on every item lookup.
     @concurrent
     private nonisolated static func pairingStatus(of store: any APNsCredentialStoring) async -> PairingStatus {
@@ -80,14 +83,14 @@ final class CompanionPromptManager {
 @MainActor
 final class CompanionPromptPresenter: NSObject, CompanionPromptPresenting {
     private let storeURL: URL
-
+    
     /// Keeps the alert alive until the user answers.
     private var visibleAlert: NSAlert?
-
+    
     init(storeURL: URL = CompanionDownloadView.storeURL) {
         self.storeURL = storeURL
     }
-
+    
     func presentCompanionPrompt() {
         let alert = NSAlert()
         alert.messageText = NSLocalizedString("CompanionPromptTitle", comment: "")
@@ -106,13 +109,13 @@ final class CompanionPromptPresenter: NSObject, CompanionPromptPresenting {
         alert.window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
-
+    
     @objc
     private func download() {
         NSWorkspace.shared.open(storeURL)
         dismissAlert()
     }
-
+    
     @objc
     private func dismissAlert() {
         visibleAlert?.window.orderOut(nil)

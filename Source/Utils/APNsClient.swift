@@ -1,7 +1,7 @@
 //
 //  APNsClient.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
@@ -10,13 +10,14 @@ import Foundation
 
 /// Sends one prepared APNs request; the seam lets tests script every response row without a network.
 protocol APNsTransport: Sendable {
+    /// Returns any HTTP status; throws only when no HTTP response arrives.
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
 }
 
 /// One connection per host keeps URLSession on a single HTTP/2 (ALPN) connection, which APNs expects providers to reuse.
 final class URLSessionAPNsTransport: APNsTransport {
     private let session: URLSession
-
+    
     init(timeout: TimeInterval = 15) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpMaximumConnectionsPerHost = 1
@@ -24,7 +25,7 @@ final class URLSessionAPNsTransport: APNsTransport {
         configuration.urlCache = nil
         session = URLSession(configuration: configuration)
     }
-
+    
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else {
@@ -34,7 +35,8 @@ final class URLSessionAPNsTransport: APNsTransport {
     }
 }
 
-/// Everything needed to sign a provider token and address one app.
+/// Everything needed to sign a provider token for one app. `topic` is validated with the key, but a
+/// request takes its `apns-topic` from the paired device.
 struct APNsProviderCredentials: Sendable {
     let keyID: String
     let teamID: String
@@ -44,15 +46,18 @@ struct APNsProviderCredentials: Sendable {
 
 /// Resolves the signing key for the environment a device token belongs to, because APNs keys can be scoped to sandbox or production.
 protocol APNsCredentialsProviding: Sendable {
+    /// Throws when no usable key resolves for `environment`.
     func current(for environment: APNsEnvironment) throws -> APNsProviderCredentials
 }
 
+/// The APNs verdict on one alert.
 struct APNsResponse: Sendable, Equatable {
     let status: Int
     /// The `reason` field of the JSON error body; nil on 200.
     let reason: String?
 }
 
+/// Why APNs did not accept an alert; travels inside `NotifierError.uploadFailed`.
 enum APNsError: Error, Sendable, Equatable {
     /// 429 or 5xx still failing after the last retry.
     case transient(Int)
@@ -75,31 +80,31 @@ extension APNsEnvironment {
 actor APNsClient {
     /// APNs refuses tokens refreshed more often than every 20 minutes and expires them after 60; 40 minutes sits inside both limits.
     static let tokenReuseInterval: TimeInterval = 2400
-
+    
     private struct CachedToken {
         let value: String
         let keyID: String
         let issuedAt: Date
     }
-
+    
     private let credentials: any APNsCredentialsProviding
     private let transport: any APNsTransport
     private let now: @Sendable () -> Date
     private var cache: [APNsEnvironment: CachedToken] = [:]
-
+    
     init(credentials: any APNsCredentialsProviding, transport: any APNsTransport, now: @escaping @Sendable () -> Date = { Date() }) {
         self.credentials = credentials
         self.transport = transport
         self.now = now
     }
-
+    
     /// Posts one alert; a `403 ExpiredProviderToken` re-signs the token and retries exactly once.
     func send(payload: Data, to device: PairedDevice, expiration: Date) async throws -> APNsResponse {
         let response = try await post(payload, to: device, expiration: expiration, forceRefresh: false)
         guard response.status == 403, response.reason == "ExpiredProviderToken" else { return response }
         return try await post(payload, to: device, expiration: expiration, forceRefresh: true)
     }
-
+    
     /// Reuses the cached token while it is younger than `tokenReuseInterval` and was signed by the same key.
     func providerToken(for environment: APNsEnvironment, forceRefresh: Bool = false) throws -> String {
         let credentials = try credentials.current(for: environment)
@@ -114,7 +119,7 @@ actor APNsClient {
         cache[environment] = CachedToken(value: token, keyID: credentials.keyID, issuedAt: date)
         return token
     }
-
+    
     static func makeToken(credentials: APNsProviderCredentials, issuedAt: Date) throws -> String {
         let header = try JSONSerialization.data(withJSONObject: ["alg": "ES256", "kid": credentials.keyID], options: [.sortedKeys])
         let claims = try JSONSerialization.data(withJSONObject: ["iss": credentials.teamID, "iat": Int(issuedAt.timeIntervalSince1970)] as [String: Any],
@@ -124,7 +129,7 @@ actor APNsClient {
         let signature = try credentials.privateKey.signature(for: Data(signingInput.utf8))
         return signingInput + "." + signature.rawRepresentation.base64URLEncodedString()
     }
-
+    
     /// Carries exactly the five headers APNs needs and no collapse identifier, so no alert replaces another.
     static func makeRequest(payload: Data, device: PairedDevice, expiration: Date, providerToken: String) throws -> URLRequest {
         var components = URLComponents()
@@ -144,14 +149,14 @@ actor APNsClient {
         request.setValue(String(Int(expiration.timeIntervalSince1970)), forHTTPHeaderField: "apns-expiration")
         return request
     }
-
+    
     static func reason(from body: Data) -> String? {
         struct ErrorBody: Decodable {
             let reason: String
         }
         return try? JSONDecoder().decode(ErrorBody.self, from: body).reason
     }
-
+    
     private func post(_ payload: Data, to device: PairedDevice, expiration: Date, forceRefresh: Bool) async throws -> APNsResponse {
         let token = try providerToken(for: device.environment, forceRefresh: forceRefresh)
         let request = try Self.makeRequest(payload: payload, device: device, expiration: expiration, providerToken: token)

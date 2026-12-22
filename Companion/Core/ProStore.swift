@@ -13,7 +13,7 @@ import StoreKit
 /// What a plan card shows; plain text so previews and DEBUG fixtures need no StoreKit product.
 struct ProPlan: Identifiable, Equatable {
     enum Kind { case year, month, lifetime }
-
+    
     let id: String
     let kind: Kind
     let title: String
@@ -41,13 +41,15 @@ final class ProStore: ProEntitlementProviding {
     var isPro: Bool {
         status != .free
     }
-
+    
     /// The Pro product the user owns, preferring the longest one; nil when free.
     private(set) var activeProductId: String?
     /// In `ProProduct.all` order; empty until the App Store answers.
     private(set) var products: [SKHelperProduct] = []
+    /// The cards in display order, yearly first, unlike ``products``.
     private(set) var plans: [ProPlan] = []
     var selectedPlanID = ProProduct.year
+    /// Turns false when products arrive or after a timeout, so the view can offer a retry.
     private(set) var isLoadingProducts: Bool
     private(set) var isPurchasing = false
     /// True after a purchase that failed; a cancelled or pending purchase is not a failure.
@@ -55,15 +57,16 @@ final class ProStore: ProEntitlementProviding {
     private(set) var isRestoring = false
     /// Nil until a restore finishes, and again after the view has shown the message.
     private(set) var restoreResult: ProRestoreResult?
-
+    
+    /// nil in a fixture store, which turns every StoreKit operation into a no-op.
     @ObservationIgnored private let helper: SKHelper?
     /// Several refreshes overlap after a purchase (SKHelper, StoreKit updates, scene activation); only the newest may write.
     @ObservationIgnored private var refreshGeneration = 0
     @ObservationIgnored private var updateListeners: [Task<Void, Never>] = []
-
+    
     private static let log = Logger(subsystem: "com.igrsoft.Lock-Watcher.companion", category: "Pro")
-
-    /// `fixtureIsPro` skips StoreKit completely for DEBUG screenshot states; `fixturePlans` fills the plan cards without the App Store.
+    
+    /// `fixtureIsPro` skips StoreKit completely for DEBUG screenshot states; `fixtureStatus` and `fixturePlans` apply only with it.
     init(fixtureIsPro: Bool? = nil, fixtureStatus: ProStatus? = nil, fixturePlans: [ProPlan] = []) {
         guard let fixtureIsPro else {
             status = .free
@@ -83,11 +86,14 @@ final class ProStore: ProEntitlementProviding {
         isLoadingProducts = false
         helper = nil
     }
-
+    
+    /// Falls back to the first plan when ``selectedPlanID`` matches none.
     var selectedPlan: ProPlan? {
         plans.first { $0.id == selectedPlanID } ?? plans.first
     }
-
+    
+    /// Does nothing without a loaded product or while a purchase runs.
+    /// A success shows the paid plan at once and makes any older refresh still in flight discard its result.
     func purchaseSelectedPlan() async {
         guard let helper, !isPurchasing,
               let item = products.first(where: { $0.id == selectedPlan?.id })
@@ -110,14 +116,14 @@ final class ProStore: ProEntitlementProviding {
         }
         await refresh(including: state == .purchased ? transaction : nil, trigger: "purchase")
     }
-
+    
     /// StoreKit testing posts the new renewal info only after the Manage sheet has closed, so a second read follows the first.
     func refreshAfterManaging() async {
         await refresh(trigger: "manage")
         try? await Task.sleep(for: .seconds(2))
         await refresh(trigger: "manage-recheck")
     }
-
+    
     /// A signed-in Apple ID that bought Pro on another device gets it back.
     ///
     /// Restoring never turns renewal back on: a cancelled subscription comes back as cancelled.
@@ -139,11 +145,11 @@ final class ProStore: ProEntitlementProviding {
         await refresh(trigger: "restore")
         restoreResult = isPro ? .restored : .notFound
     }
-
+    
     func clearRestoreResult() {
         restoreResult = nil
     }
-
+    
     /// Asks the App Store for the prices again after a failed load.
     func retryLoadingProducts() async {
         guard let helper else { return }
@@ -152,7 +158,7 @@ final class ProStore: ProEntitlementProviding {
         await refresh()
         isLoadingProducts = false
     }
-
+    
     /// Re-reads the owned products; every activation calls this because a subscription can lapse while the app is closed.
     ///
     /// Reads `Transaction.currentEntitlements` itself instead of `SKHelper.isPurchased`: for subscriptions SKHelper also checks the
@@ -197,12 +203,12 @@ final class ProStore: ProEntitlementProviding {
         Self.log.notice("refresh \(generation) (\(trigger)): \(snapshots.count) entitlements, status \(String(describing: resolved.status), privacy: .public)")
         apply(resolved)
     }
-
+    
     private func apply(_ resolved: (productId: String?, status: ProStatus)) {
         activeProductId = resolved.productId
         status = resolved.status
     }
-
+    
     /// An unreadable renewal info counts as renewing, the App Store default for a new subscription.
     private static func snapshot(of transaction: Transaction) async -> ProEntitlementSnapshot {
         var willAutoRenew = true
@@ -215,7 +221,7 @@ final class ProStore: ProEntitlementProviding {
         return ProEntitlementSnapshot(productId: transaction.productID, expirationDate: transaction.expirationDate,
                                       willAutoRenew: willAutoRenew)
     }
-
+    
     /// Yearly first because it is the preselected, best-value plan.
     private static func makePlans(from products: [SKHelperProduct]) -> [ProPlan] {
         let monthly = products.first { $0.id == ProProduct.month }?.product
@@ -237,7 +243,7 @@ final class ProStore: ProEntitlementProviding {
             }
         }
     }
-
+    
     private func listenForChanges() {
         guard let helper else { return }
         helper.productsAvailable.append { [weak self] _ in

@@ -10,11 +10,12 @@ import AVFoundation
 
 /// Handles camera authorization requests.
 public final class PermissionsUtils {
-    /// Updates the camera permissions.
+    /// Reports camera access, asking the user first when it is undetermined.
     ///
-    /// This method checks the current authorization status for camera services and if it's undetermined, it sends a request for authorization.
+    /// `handler` runs synchronously when the answer is already known, and on an arbitrary queue after a
+    /// prompt. An unknown future status reports `true`.
     ///
-    /// - Parameter handler: A closure that gets called with a boolean indicating whether access is granted.
+    /// - Parameter handler: Receives whether access is granted.
     class func updateCameraPermissions(completionHandler handler: @escaping Commons.BoolClosure) {
         let authorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
         
@@ -24,13 +25,11 @@ public final class PermissionsUtils {
                 handler(isGranted)
             }
         case .restricted, .denied:
-            // Restricted and Denied states indicate that camera access was denied or not allowed.
             handler(false)
         case .authorized:
-            // Access is authorized.
             handler(true)
         @unknown default:
-            // For future cases that might be added, currently grant access.
+            // Known gap: a status added by a later macOS counts as granted.
             handler(true)
         }
     }

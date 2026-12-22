@@ -10,14 +10,18 @@ import SimpleTracer
 
 /// `NetworkUtilProtocol` provides an interface for networking utilities such as fetching IP addresses and performing trace routes.
 protocol NetworkUtilProtocol {
-    /// Fetches the device's public IP address.
-    /// - Returns: The public IP address or an empty string if fetching fails.
+    /// Fetches the device's public IP address from an external service.
+    /// - Returns: The response body without validation, or an empty string when the request fails.
     nonisolated(nonsending) func getIFAddresses() async -> String
     
-    /// Executes a trace route to the specified host.
+    /// Executes a trace route to the specified host. Call on the main thread, whose run loop drives it.
+    ///
+    /// `complete` may never run, because a newer call stops the pending trace and reaching the hop limit
+    /// ends a trace silently. It may also run more than once after send failures.
+    ///
     /// - Parameters:
     ///   - host: The IP or domain address to trace.
-    ///   - complete: A closure executed upon completion of the trace, returning the trace's result as a string.
+    ///   - complete: Receives the trace as text.
     func getTraceRoute(host: String, complete: @escaping Commons.StringClosure)
 }
 
@@ -25,19 +29,14 @@ protocol NetworkUtilProtocol {
 public final class NetworkUtil: NetworkUtilProtocol {
     // MARK: - Dependency injection
     
-    /// A logger instance for logging various events and errors.
     private var logger: LogProtocol
     
     // MARK: - Variables
     
-    /// An instance of `SimpleTracer` to handle trace routing.
     private var simpleTracer: SimpleTracer?
     
     // MARK: - Initialiser
     
-    /// Initializes a new `NetworkUtil`.
-    ///
-    /// - Parameter logger: A logger instance. Defaults to a logger with the category `.networkUtil`.
     init(logger: LogProtocol = Log(category: .networkUtil)) {
         self.logger = logger
     }

@@ -12,7 +12,7 @@ enum ProProduct {
     static let month = "com.igrsoft.LockWatcher.pro.month"
     static let year = "com.igrsoft.LockWatcher.pro.year"
     static let lifetime = "com.igrsoft.LockWatcher.pro.lifetime"
-
+    
     /// Display order on the Pro tab.
     static let all = [month, year, lifetime]
 }
@@ -29,7 +29,7 @@ enum ProPricing {
         NSDecimalRound(&rounded, &ratio, 0, .plain)
         return NSDecimalNumber(decimal: rounded).intValue
     }
-
+    
     static func monthlyEquivalent(yearly: Decimal) -> Decimal? {
         yearly > 0 ? yearly / 12 : nil
     }
@@ -38,7 +38,7 @@ enum ProPricing {
 /// One owned Pro product as StoreKit reports it; plain values so `ProStatus.resolve` runs without StoreKit.
 struct ProEntitlementSnapshot: Equatable {
     let productId: String
-    /// Nil for the lifetime product.
+    /// Nil for the lifetime product, and when only SKHelper's cached entitlement knows the product.
     let expirationDate: Date?
     /// False after the user cancels; the subscription still runs until `expirationDate`.
     let willAutoRenew: Bool
@@ -51,7 +51,7 @@ enum ProStatus: Equatable {
     /// The date is nil when only SKHelper's cached entitlement knows the product.
     case renewing(Date?)
     case cancelled(Date?)
-
+    
     /// Picks the longest owned plan; a subscription past its expiration date no longer counts.
     static func resolve(_ entitlements: [ProEntitlementSnapshot], now: Date) -> (productId: String?, status: ProStatus) {
         let current = entitlements.filter { ($0.expirationDate ?? .distantFuture) > now }
@@ -66,9 +66,10 @@ enum ProStatus: Equatable {
     }
 }
 
-/// What the views need to know about Pro, so tests can use a stub instead of StoreKit.
+/// Read-only Pro state without the StoreKit surface of ``ProStore``.
 @MainActor
 protocol ProEntitlementProviding: AnyObject {
+    /// True for any owned plan, including a cancelled one that has not expired.
     var isPro: Bool { get }
 }
 

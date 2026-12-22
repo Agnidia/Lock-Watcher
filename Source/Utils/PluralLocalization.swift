@@ -7,7 +7,9 @@
 
 import Foundation
 
+/// Formats counted strings with the plural variants of the String Catalog.
 enum PluralLocalization {
+    /// Plural rules follow the language of `bundle` unless `locale` is given.
     static func string(_ key: String, count: Int, bundle: Bundle = .main, locale: Locale? = nil) -> String {
         let format = bundle.localizedString(forKey: key, value: nil, table: nil)
         // A standalone .lproj bundle has no localization metadata, so its directory names the language.

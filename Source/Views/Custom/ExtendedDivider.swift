@@ -8,18 +8,18 @@
 import SwiftUI
 
 /// View modifier for creating an extended divider with an associated title.
+/// The content is in the hierarchy only while `isExtended` is true.
 struct ExtendedDividerModifier: ViewModifier {
     var isExtended: Binding<Bool>
-
+    
     var titleKey: String = "" // Key for localizing the title text.
-    var font: Font = .headline // Font used for the title.
-    var lineWidth: CGFloat = DesignSystem.Layout.borderWidth // Width of the divider line.
+    var font: Font = .headline
+    var lineWidth: CGFloat = DesignSystem.Layout.borderWidth
     var lineColor: Color = .init("divider") // Color of the divider line.
-
-    /// Modifies the provided content by adding an extended divider to it.
+    
     func body(content: Content) -> some View {
         ExtendedDivider(isExtended: isExtended, titleKey: titleKey, font: font, lineWidth: lineWidth, lineColor: lineColor)
-
+        
         if isExtended.wrappedValue {
             content
                 .clipped()
@@ -41,7 +41,7 @@ struct ExtendedDivider: View {
         let width: CGFloat
         let color: Color
         var direction: Axis.Set = .horizontal
-
+        
         var body: some View {
             Rectangle()
                 .fill(color)
@@ -54,28 +54,28 @@ struct ExtendedDivider: View {
                 }
         }
     }
-
+    
     var isExtended: Binding<Bool>
-
+    
     @State var titleKey = "" // Key for localizing the title text.
-    @State var font: Font = .headline // Font used for the title.
-    @State var lineWidth: CGFloat = DesignSystem.Layout.borderWidth // Width of the divider line.
-    @State var lineColor = DesignSystem.Colors.divider // Color of the divider line.
-
+    @State var font: Font = .headline
+    @State var lineWidth: CGFloat = DesignSystem.Layout.borderWidth
+    @State var lineColor = DesignSystem.Colors.divider
+    
     @State private var chevronRotation: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+    
     private var animation: Animation? {
         reduceMotion ? nil : .easeInOut(duration: isExtended.wrappedValue ? 0.2 : 0.01)
     }
-
+    
     private func toggle() {
         withAnimation(animation) {
             chevronRotation = isExtended.wrappedValue ? 180 : 0
             isExtended.wrappedValue.toggle()
         }
     }
-
+    
     var body: some View {
         HStack(alignment: .top) {
             ExtendedDividerLine(width: lineWidth, color: lineColor)
@@ -114,7 +114,7 @@ struct ExtendedDivider: View {
     #Preview("Extended") {
         ExtendedDivider(isExtended: .constant(true))
     }
-
+    
     #Preview("Collapsed") {
         ExtendedDivider(isExtended: .constant(false))
     }

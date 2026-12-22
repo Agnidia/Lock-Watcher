@@ -11,11 +11,12 @@ import Foundation
 enum MediaAttachmentPolicy {
     /// Decimal megabytes, the smaller and safer reading of "20 MB".
     static let mailLimitBytes: Int64 = 20_000_000
-
+    
     /// The system's movie attachment limit for a local notification.
     static let notificationLimitBytes: Int64 = 50_000_000
-
-    /// The movie when its size is known and within `limitBytes`, otherwise the poster still.
+    
+    /// The movie when its size is known and within `limitBytes`, otherwise the poster still, which can
+    /// be `nil`. A photo is returned whatever its size.
     static func attachment(for media: CaptureMedia,
                            limitBytes: Int64,
                            fileSize: (URL) -> Int64? = MediaAttachmentPolicy.fileSize(of:),
@@ -32,7 +33,7 @@ enum MediaAttachmentPolicy {
             return poster
         }
     }
-
+    
     static func fileSize(of url: URL) -> Int64? {
         (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
     }

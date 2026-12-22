@@ -1,16 +1,17 @@
 //
 //  PairView.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
 import SwiftUI
 import UIKit
 
+/// The pairing QR code the Mac scans, or what stands in the way of getting one.
 struct PairView: View {
     let model: PushRegistrationModel
-
+    
     var body: some View {
         VStack(spacing: 20) {
             Text("PairTitle")
@@ -20,7 +21,7 @@ struct PairView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-
+    
     @ViewBuilder
     private var content: some View {
         switch model.state {
@@ -63,7 +64,7 @@ struct PairView: View {
     #Preview("Paired") {
         PairView(model: PreviewModels.registration(paired: true))
     }
-
+    
     #Preview("Unpaired") {
         let model = PreviewModels.registration(paired: false)
         PairView(model: model)

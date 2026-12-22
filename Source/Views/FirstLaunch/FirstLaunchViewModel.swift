@@ -10,33 +10,30 @@ import Observation
 import SwiftUI
 
 /// The view model for the first launch view.
+/// Goes from `idle` through `progress` to `success` or `fault`. After success it counts down, then calls
+/// the close closure.
 @Observable
 @MainActor
 final class FirstLaunchViewModel: DomainViewConstantProtocol {
     // MARK: - DomainViewConstantProtocol
-
-    /// The view's domain-specific constants.
+    
     var viewSettings: FirstLaunchDomain = .init()
-
-    /// The type of domain-specific constants associated with this view.
+    
     typealias DomainViewConstant = FirstLaunchDomain
-
+    
     // MARK: - Dependency injection
-
-    /// The application's settings.
+    
     private var settings: AppSettingsProtocol
-
-    /// The manager responsible for handling "thief" related operations.
+    
     private var thiefManager: ThiefManagerProtocol
-
+    
     private let locationAuthorization: LocationAuthorizationProviding
-
-    /// The closure to close the view.
+    
     @ObservationIgnored
     private var closeClosure: Commons.EmptyClosure
-
+    
     // MARK: - Variables
-
+    
     /// The current state of the view.
     /// Uses `didSet` to trigger side effects when state changes.
     private(set) var state: StateMode = .idle {
@@ -44,54 +41,45 @@ final class FirstLaunchViewModel: DomainViewConstantProtocol {
             handleStateChange(state)
         }
     }
-
+    
     /// Countdown after success before closing the window.
     private(set) var successCountDown = AppSettings.firstLaunchSuccessCount
-
-    /// The safe area for the view.
+    
     @ObservationIgnored
     lazy var safeArea = CGSize(width: viewSettings.window.width - ViewConstants.padding, height: viewSettings.window.height - ViewConstants.padding)
-
-    /// Indicates if a restart is needed.
+    
     var isNeedRestart: Bool = false
-
-    /// Binding for `isNeedRestart` to allow two-way data binding in views.
+    
     var isNeedRestartBinding: Binding<Bool> {
         Binding(
             get: { self.isNeedRestart },
             set: { self.isNeedRestart = $0 }
         )
     }
-
-    /// Indicates if an alert should be shown.
+    
     var showingAlert = false
-
-    /// Binding for `showingAlert` to allow two-way data binding in views.
+    
     var showingAlertBinding: Binding<Bool> {
         Binding(
             get: { self.showingAlert },
             set: { self.showingAlert = $0 }
         )
     }
-
-    /// A timer for tracking time-based operations.
+    
     private var timer: Timer?
-
-    /// View model for the first launch options.
+    
     @ObservationIgnored
     lazy var firstLaunchOptionsViewModel: FirstLaunchOptionsViewModel = {
         FirstLaunchOptionsViewModel(settings: settings, locationAuthorization: locationAuthorization)
     }()
-
+    
     // MARK: - Combine
-
-    /// Collection of cancellable publishers to clean up when done.
+    
     @ObservationIgnored
     private var cancellables = Set<AnyCancellable>()
     
     // MARK: - Initializer
     
-    /// Initializes the view model with dependencies.
     init(settings: AppSettingsProtocol, thiefManager: ThiefManagerProtocol, locationAuthorization: LocationAuthorizationProviding = LocationAuthorizationService(), closeClosure: @escaping Commons.EmptyClosure) {
         self.settings = settings
         self.thiefManager = thiefManager
@@ -99,7 +87,6 @@ final class FirstLaunchViewModel: DomainViewConstantProtocol {
         self.closeClosure = closeClosure
     }
     
-    /// Stops any active timers.
     func stopTimer() {
         timer?.invalidate()
         timer = nil
@@ -107,37 +94,33 @@ final class FirstLaunchViewModel: DomainViewConstantProtocol {
     
     // MARK: - ViewBuilder Methods
     
-    /// Provides the text for taking a snapshot.
     func takeSnapshotTitle() -> Text {
         Text("TakeSnapshotAndStart")
     }
     
-    /// Simulates taking a snapshot and starts a process.
+    /// Moves to `progress`, which asks for camera access and captures a real first snapshot.
     func takeSnapshot() {
         state = .progress
     }
     
-    /// Provides the title for the alert to open settings.
     func openSettingsAlertTitle() -> Text {
         Text("OpenSettings")
     }
     
-    /// Provides the button title to open settings.
     func openSettingsTitle() -> Text {
         Text("ButtonSettings")
     }
     
-    /// Opens the settings for the application.
+    /// Opens the Camera privacy pane in System Settings.
     func openSettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
     }
     
-    /// Provides the cancel button title for the settings alert.
     func cancelSettingsTitle() -> Text {
         Text("ButtonCancel")
     }
     
-    /// Restarts the view to its initial state.
+    /// An empty placeholder whose appearance sets `state` back to `idle`.
     func restartView() -> some View {
         Text("")
             .onAppear { [weak self] in
@@ -146,7 +129,7 @@ final class FirstLaunchViewModel: DomainViewConstantProtocol {
     }
     
     // MARK: - Private Methods
-
+    
     /// Handles state changes and triggers appropriate side effects.
     private func handleStateChange(_ state: StateMode) {
         switch state {
@@ -163,7 +146,7 @@ final class FirstLaunchViewModel: DomainViewConstantProtocol {
         }
     }
     
-    /// Simulates a trigger for permissions and state changes.
+    /// Asks for camera access, then captures; a denial or a failed capture ends in `fault`.
     private func simulateTrigger() {
         PermissionsUtils.updateCameraPermissions { [weak self] isGranted in
             Task { @MainActor in
@@ -199,7 +182,6 @@ final class FirstLaunchViewModel: DomainViewConstantProtocol {
 // @test-file: Tests/ViewModels/FirstLaunchViewModelTests.swift
 
 #if DEBUG
-    /// Provides a preview version of the `FirstLaunchViewModel`.
     extension FirstLaunchViewModel {
         static var preview: FirstLaunchViewModel {
             FirstLaunchViewModel(settings: AppSettingsPreview(), thiefManager: ThiefManagerPreview(), closeClosure: {})
