@@ -9,8 +9,11 @@ import AppKit
 import CoreLocation
 import Foundation
 
+/// Incident mail, sent by the XPCMail service through the Mail app.
 @objc
 public protocol XPCMailProtocol {
+    /// Composes and sends one message. There is no reply, so a failure is silent to the caller.
+    /// Invalid `coordinates` leave the location out. `attachment` is a file path; empty attaches nothing.
     @objc
     func sendMail(_ to: String, coordinates: CLLocationCoordinate2D, attachment: String)
 }

@@ -10,9 +10,8 @@ import SwiftUI
 /// The settings window: a sidebar of pages, and the selected page as a grouped form, as in System Settings.
 @MainActor
 struct SettingsView: View {
-    /// The view model injected via environment.
     @Environment(SettingsViewModel.self) var viewModel
-
+    
     /// The sidebar list needs an optional selection; a deselect is ignored so a page is always open.
     private var selection: Binding<SettingsPage?> {
         Binding(
@@ -24,7 +23,7 @@ struct SettingsView: View {
             }
         )
     }
-
+    
     var body: some View {
         let _ = Self.logViewChanges()
         if viewModel.isAccessGranted {
@@ -44,7 +43,7 @@ struct SettingsView: View {
                 }
         }
     }
-
+    
     private var sidebar: some View {
         List(SettingsPage.allCases, selection: selection) { page in
             Label {
@@ -59,7 +58,7 @@ struct SettingsView: View {
         .navigationSplitViewColumnWidth(DesignSystem.Layout.settingsSidebarWidth)
         .accessibilityIdentifier(AccessibilityID.Settings.sidebar)
     }
-
+    
     /// About is a finished view of its own, so it fills the pane instead of sitting in a grouped form.
     @ViewBuilder
     private func detail(_ page: SettingsPage) -> some View {
@@ -72,7 +71,7 @@ struct SettingsView: View {
             }
         }
     }
-
+    
     @ViewBuilder
     private func pageContent(_ page: SettingsPage) -> some View {
         switch page {
@@ -85,9 +84,9 @@ struct SettingsView: View {
         case .notifications: notificationsPage
         }
     }
-
+    
     // MARK: - Pages
-
+    
     @ViewBuilder
     private var securityPage: some View {
         Section {
@@ -97,7 +96,7 @@ struct SettingsView: View {
                 ProtectionView(isProtectionEnable: viewModel.isProtected, authSettings: viewModel.authSettings, securityUtil: SecurityUtil())
             }
     }
-
+    
     private var snapshotPage: some View {
         Section {
             UseSnapshotOnWakeUpView(isUseSnapshotOnWakeUp: viewModel.isUseSnapshotOnWakeUp)
@@ -140,7 +139,7 @@ struct SettingsView: View {
             viewModel.restartWatching()
         }
     }
-
+    
     private var capturePage: some View {
         Section {
             SnapshotOutputTypeView(outputType: viewModel.snapshotOutputType)
@@ -153,22 +152,22 @@ struct SettingsView: View {
             SnapshotOutputSizeView(outputSize: viewModel.snapshotOutputSize)
         }
     }
-
+    
     private var optionsPage: some View {
         Section {
                 KeepLastCountView(keepLastActionsCount: viewModel.keepLastActionsCount)
-
+                
                 AddLocationToSnapshotView(addLocationToSnapshot: viewModel.addLocationToSnapshot, requestAuthorization: viewModel.requestSnapshotLocationAuthorization)
                     .onChange(of: viewModel.addLocationToSnapshot.wrappedValue) { _, value in
                         viewModel.setupLocationManager(enable: value)
                     }
-
+                
                 AddIPAddressToSnapshotView(addIPAddressToSnapshot: viewModel.addIPAddressToSnapshot)
-
+                
                 TraceRouteToSnapshotView(isAddTraceRouteToSnapshot: viewModel.addTraceRouteToSnapshot, traceRouteServer: viewModel.traceRouteServer)
             }
     }
-
+    
     @ViewBuilder
     private var syncPage: some View {
         Section {
@@ -190,7 +189,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier(AccessibilityID.Settings.keepFilesFootnote)
         }
     }
-
+    
     @ViewBuilder
     private var notificationsPage: some View {
         Section {
@@ -209,7 +208,7 @@ struct SettingsView: View {
 private struct SettingsPageForm<Content: View>: View {
     let page: SettingsPage
     @ViewBuilder let content: Content
-
+    
     var body: some View {
         Form {
             content
@@ -223,7 +222,7 @@ private struct SettingsPageForm<Content: View>: View {
 /// The coloured rounded square with a white symbol that System Settings puts before each sidebar row.
 private struct SettingsSidebarIcon: View {
     let page: SettingsPage
-
+    
     var body: some View {
         Image(systemName: page.symbol)
             .font(.system(size: 10, weight: .medium))

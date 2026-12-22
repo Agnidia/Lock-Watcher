@@ -13,31 +13,31 @@ final class MockAppDelegateModel: AppDelegateModelProtocol {
     var invokedSettingsViewModelGetter = false
     var invokedSettingsViewModelGetterCount = 0
     var stubbedSettingsViewModel: SettingsViewModel!
-
+    
     var settingsViewModel: SettingsViewModel {
         invokedSettingsViewModelGetter = true
         invokedSettingsViewModelGetterCount += 1
         return stubbedSettingsViewModel
     }
-
+    
     var invokedSetup = false
     var invokedSetupCount = 0
     var invokedSetupParameters: (localNotification: Notification, Void)?
     var invokedSetupParametersList = [(localNotification: Notification, Void)]()
-
+    
     func setup(with localNotification: Notification) {
         invokedSetup = true
         invokedSetupCount += 1
         invokedSetupParameters = (localNotification, ())
         invokedSetupParametersList.append((localNotification, ()))
     }
-
+    
     var invokedCheckDropboxAuth = false
     var invokedCheckDropboxAuthCount = 0
     var invokedCheckDropboxAuthParameters: (urls: [URL], Void)?
     var invokedCheckDropboxAuthParametersList = [(urls: [URL], Void)]()
     var stubbedCheckDropboxAuthResult: Bool! = false
-
+    
     func checkDropboxAuth(urls: [URL]) -> Bool {
         invokedCheckDropboxAuth = true
         invokedCheckDropboxAuthCount += 1

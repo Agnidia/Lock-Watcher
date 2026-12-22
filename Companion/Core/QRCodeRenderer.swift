@@ -1,7 +1,7 @@
 //
 //  QRCodeRenderer.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
@@ -9,6 +9,7 @@ import CoreGraphics
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
+/// Draws the pairing code that the Mac camera scans.
 enum QRCodeRenderer {
     /// Integer scaling keeps module edges sharp; medium correction tolerates a camera at an angle.
     static func image(for text: String, scale: CGFloat = 10) -> CGImage? {

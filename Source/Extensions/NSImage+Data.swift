@@ -14,7 +14,7 @@ extension NSImage {
     var jpegData: Data {
         jpegData(quality: SnapshotQuality.high.compressionFactor)
     }
-
+    
     /// Converts the `NSImage` to JPEG data with the specified compression quality.
     ///
     /// - Parameter quality: A value between 0.0 (maximum compression) and 1.0 (lossless) controlling JPEG quality.
@@ -23,7 +23,7 @@ extension NSImage {
         guard let tiffData = tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiffData), let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality]) else {
             return Data()
         }
-
+        
         return data
     }
 }

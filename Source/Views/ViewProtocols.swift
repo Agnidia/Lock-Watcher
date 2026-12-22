@@ -35,12 +35,9 @@ protocol DomainViewConstantProtocol {
 
 /// A container for general view constants used across different views.
 enum ViewConstants {
-    /// A standard spacing value for views.
     static let spacing: CGFloat = 8
     
-    /// A standard padding value for views.
     static let padding: CGFloat = 8
     
-    /// A padding value that is double the standard padding.
     static let doublePadding: CGFloat = padding * 2
 }

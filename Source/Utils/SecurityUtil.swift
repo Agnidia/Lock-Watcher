@@ -11,10 +11,10 @@ import KeychainAccess
 
 /// `SecurityUtilProtocol` provides an interface for security-related utilities.
 protocol SecurityUtilProtocol: Sendable {
-    /// Save the hashed version of the password to the keychain.
+    /// Save the hashed version of the password to the keychain. An empty password removes the saved one.
     func save(password: String) async
     
-    /// Validates if the given password matches the saved password hash in the keychain.
+    /// Validates the password against the saved hash; `false` when nothing is saved or it is empty.
     func isValid(password: String) -> Bool
     
     /// Check if a password has already been saved in the keychain.
@@ -22,17 +22,17 @@ protocol SecurityUtilProtocol: Sendable {
 }
 
 /// `SecurityUtil` provides utilities for handling password-based functionalities, such as saving, validation, and checking existence in the keychain.
+///
+/// The stored value is a single salted SHA-256, not a password KDF, so it does not resist offline
+/// guessing if the Keychain item leaks.
 public final class SecurityUtil: SecurityUtilProtocol, @unchecked Sendable {
-    /// id to construct keychain
     private let keychainId: String
     
-    /// soul to hide user password
+    /// Salt hashed together with the password.
     private let soul: String
     
-    /// key to store user password
     private let appKey: String
     
-    //// keychain object
     private let keychain: Keychain
     
     init(keychainId: String = Secrets.keychainId, soul: String = Secrets.soul, appKey: String = Secrets.appKey) {

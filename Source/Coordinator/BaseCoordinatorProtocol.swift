@@ -11,6 +11,8 @@ import SwiftUI
 @MainActor
 protocol BaseCoordinatorProtocol {
     /// Displays the main application window.
+    /// With protection on, authenticates first. The window can appear after this call returns, and stays
+    /// closed when authentication fails or is cancelled.
     func displayMainWindow()
     
     /// Closes the main application window.
@@ -21,7 +23,8 @@ protocol BaseCoordinatorProtocol {
     
     /// Displays the first launch window if the app is being started for the first time.
     /// - Parameters:
-    ///   - closeClosure: A callback that is invoked when the window is closed.
+    ///   - closeClosure: Invoked when setup succeeds and the window closes itself. Not invoked on later
+    ///     launches, or when the user closes the window before setup succeeds.
     func displayFirstLaunchWindowIfNeed(closeClosure: @escaping Commons.EmptyClosure)
     
     /// Displays the settings window.
@@ -30,19 +33,15 @@ protocol BaseCoordinatorProtocol {
 
 /// A preview implementation of the BaseCoordinatorProtocol used for testing or design purposes.
 final class MainCoordinatorPreview: BaseCoordinatorProtocol {
-    /// Displays the main application window (no-op in preview).
     func displayMainWindow() {}
     
-    /// Closes the main application window (no-op in preview).
     func closeMainWindow() {}
     
-    /// Toggles the visibility of the main application window (no-op in preview).
     func toggleMainWindow() {}
     
     /// Displays the first launch window if needed (no-op in preview).
     /// - Parameter closeClosure: A closure that is called when the window is closed.
     func displayFirstLaunchWindowIfNeed(closeClosure: @escaping Commons.EmptyClosure = {}) {}
     
-    /// Displays the settings window (no-op in preview).
     func displaySettingsWindow() {}
 }

@@ -9,6 +9,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
+/// The tabs of the companion, used to select one from outside the views.
 enum CompanionTab: Hashable {
     case alerts
     case photos
@@ -16,11 +17,12 @@ enum CompanionTab: Hashable {
     case pro
 }
 
+/// Tab selection and stacks held outside the views, so notification taps and launch fixtures can set them.
 @MainActor
 @Observable
 final class CompanionNavigation {
     var selectedTab: CompanionTab = .alerts
-    /// Alert details pushed on the Alerts tab; a screenshot fixture fills it to open a detail at launch.
+    /// The Alerts tab stack of alerts and their photos; a screenshot fixture fills it to open a detail at launch.
     var alertPath = NavigationPath()
     var photoPath = NavigationPath()
     #if DEBUG
@@ -40,7 +42,7 @@ struct LaunchOverrides {
     var openAlert: ReceivedAlert?
     var openPhoto: CloudPhoto?
     var scrollsDetailToEnd = false
-
+    
     #if !DEBUG
         static func current() -> LaunchOverrides? {
             nil
@@ -58,18 +60,20 @@ final class CompanionContainer {
     let receiver: NotificationReceiver
     let pro: ProStore
     private let launch: LaunchOverrides?
-
+    
     convenience init() {
         self.init(launch: LaunchOverrides.current())
     }
-
+    
     #if DEBUG
         /// Lets a `#Preview` build the real root view from fixture data instead of the process environment.
         convenience init(overrides: LaunchOverrides) {
             self.init(launch: overrides)
         }
     #endif
-
+    
+    /// A nil `launch` wires the live services.
+    /// Otherwise alerts stay in memory, and the photo source, notification permission and Pro state are fixtures.
     private init(launch: LaunchOverrides?) {
         let inbox = AlertInbox(store: launch.map { InMemoryAlertStore(alerts: $0.alerts) as any AlertPersisting } ?? FileAlertStore.applicationSupport())
         let registrar: any RemoteNotificationRegistering = launch.map { StubRemoteNotificationRegistrar(isAuthorized: $0.isAuthorized) }
@@ -100,7 +104,7 @@ final class CompanionContainer {
             #endif
         }
     }
-
+    
     /// Re-registers on every activation because APNs may rotate the token, and pulls alerts delivered while the app was closed.
     /// The photo refresh runs beside the registration because the notification prompt can hold `start()` open indefinitely.
     func becameActive() async {
@@ -116,7 +120,7 @@ final class CompanionContainer {
         await photosRefreshed
         await proRefreshed
     }
-
+    
     /// DEBUG only: `LW_COMPANION_FORCE_PRO=1` unlocks Pro with the real alerts and photos, skipping StoreKit. Without it a build shows the real entitlement.
     private static var isProForced: Bool {
         #if DEBUG
@@ -127,31 +131,34 @@ final class CompanionContainer {
     }
 }
 
+/// An authorization request that fails counts as denied.
 struct LiveRemoteNotificationRegistrar: RemoteNotificationRegistering {
     func requestAuthorization() async -> Bool {
         await (try? UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
-
+    
     @MainActor
     func registerForRemoteNotifications() {
         UIApplication.shared.registerForRemoteNotifications()
     }
 }
 
+/// Owns the container and routes system callbacks to it. The notification delegate is set before launch finishes,
+/// so the response that launched the app is not lost.
 @MainActor
 final class CompanionAppDelegate: NSObject, UIApplicationDelegate {
     let container = CompanionContainer()
-
+    
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         CloudPhotoImageDecoder.restrictProcessWideTypes()
         UNUserNotificationCenter.current().delegate = container.receiver
         return true
     }
-
+    
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         container.registration.didRegister(deviceToken: deviceToken)
     }
-
+    
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
         container.registration.didFailToRegister()
     }
@@ -160,7 +167,7 @@ final class CompanionAppDelegate: NSObject, UIApplicationDelegate {
 @main
 struct CompanionApp: App {
     @UIApplicationDelegateAdaptor(CompanionAppDelegate.self) private var appDelegate
-
+    
     var body: some Scene {
         WindowGroup {
             CompanionRootView(container: appDelegate.container)
@@ -168,11 +175,12 @@ struct CompanionApp: App {
     }
 }
 
+/// The tab bar. Each scene activation calls ``CompanionContainer/becameActive()``.
 struct CompanionRootView: View {
     let container: CompanionContainer
-
+    
     @Environment(\.scenePhase) private var scenePhase
-
+    
     var body: some View {
         @Bindable var navigation = container.navigation
         TabView(selection: $navigation.selectedTab) {
@@ -200,7 +208,7 @@ struct CompanionRootView: View {
         .environment(\.scrollsDetailToEnd, container.navigation.scrollsDetailToEnd)
         #endif
     }
-
+    
     /// A tab bar renders icons as templates and ignores `foregroundStyle`; an always-original image keeps its colour, so only this tab takes the app icon's blue.
     private var proTabIcon: Image {
         guard container.pro.isPro,

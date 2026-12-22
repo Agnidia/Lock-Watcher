@@ -9,13 +9,11 @@ import SwiftUI
 
 /// A SwiftUI view that represents the main content of the application.
 struct MainView: View {
-    /// The view model injected via environment.
+    /// Created by ``MainCoordinator`` and passed to the initializer.
     @State var viewModel: MainViewModel
     
-    /// The body content of the `MainView`.
     var body: some View {
         let _ = Self.logViewChanges()
-        // If access is granted, show the main content of the view.
         if viewModel.isAccessGranted {
             VStack(alignment: .leading) {
                 LastThiefDetectionView()
@@ -24,10 +22,10 @@ struct MainView: View {
                 InfoView()
                     .environment(viewModel.infoViewModel)
             }
-            .padding(viewModel.viewSettings.border) // Apply border padding from the view settings.
+            .padding(viewModel.viewSettings.border)
             .frame(width: viewModel.viewSettings.window.width)
             .accessibilityIdentifier(AccessibilityID.Main.container)
-        } else { // If access isn't granted, execute the access granted block when the view appears.
+        } else {
             Text("")
                 .onAppear {
                     viewModel.accessGrantedBlock?()

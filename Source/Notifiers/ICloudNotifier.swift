@@ -18,34 +18,31 @@ import CoreLocation
 /// - `documentsFolderName` is an immutable `String`
 final class ICloudNotifier: NotifierProtocol, Sendable {
     // MARK: - Dependency injection
-
-    /// Logger instance responsible for capturing and logging events or errors.
+    
     private let logger: LogProtocol
-
+    
     // MARK: - Variables
-
+    
     /// Name of the iCloud directory where images are saved; the companion lists the same folder.
     private let documentsFolderName = CloudCaptureContract.folderName
-
+    
     // MARK: - Initializer
-
-    /// Initializes a new instance of the `ICloudNotifier` with the provided logger or a default logger.
-    ///
-    /// - Parameter logger: An optional logger instance for capturing and logging events.
+    
     init(logger: LogProtocol = Log(category: .iCloudNotifier)) {
         self.logger = logger
     }
-
+    
     // MARK: - Public methods
-
+    
     /// Registers the notifier with the provided application settings.
     ///
     /// - Parameter settings: The application settings to configure the iCloud notifier.
     func register(with settings: AppSettingsProtocol) {
-        // This method is left blank for future settings integrations.
+        // No settings are needed.
     }
-
-    /// Copies the movie of a video record, then writes the still annotated with the record's details.
+    
+    /// Copies the movie of a video record, then writes the still annotated with the record's details,
+    /// into the local iCloud container. The upload happens later, outside this call.
     ///
     /// - Throws: `NotifierError` if a file fails to save.
     func send(_ thiefDto: ThiefDto) async throws {
@@ -53,14 +50,14 @@ final class ICloudNotifier: NotifierProtocol, Sendable {
             logger.error("wrong file path")
             throw NotifierError.invalidFilePath
         }
-
+        
         guard let iCloudURL = FileManager.default.url(forUbiquityContainerIdentifier: nil)?.appendingPathComponent(documentsFolderName) else {
             logger.error("wrong iCloud url")
             throw NotifierError.invalidCloudURL("iCloud")
         }
-
+        
         logger.debug("send: \(thiefDto)")
-
+        
         if case .video(let movie, _) = media {
             do {
                 try FileManager.default.copyItem(at: movie, to: iCloudURL.appendingPathComponent(movie.lastPathComponent))
@@ -69,24 +66,24 @@ final class ICloudNotifier: NotifierProtocol, Sendable {
                 throw NotifierError.uploadFailed(error)
             }
         }
-
+        
         guard let localURL = thiefDto.filePath, var image = thiefDto.snapshot else {
             if case .photo = media {
                 throw NotifierError.emptyData
             }
             return
         }
-
+        
         let info = thiefDto.description()
         if !info.isEmpty {
             image = image.imageWithText(text: info) ?? image
         }
-
+        
         let data = image.jpegData(quality: thiefDto.compressionFactor)
         guard !data.isEmpty else {
             throw NotifierError.emptyData
         }
-
+        
         do {
             try data.write(to: iCloudURL.appendingPathComponent(localURL.lastPathComponent))
         } catch {

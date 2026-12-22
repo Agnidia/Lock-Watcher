@@ -97,85 +97,61 @@
     },
     { "kind": "folder", "path": "CompanionTests", "target-membership": [ "Lock-WatcherCompanionTests" ] },
     { "path": "README.md" },
+    {
+      "kind": "folder",
+      "path": "Documentation",
+      "membership-exceptions": [
+        {
+          "target": "Lock-Watcher-Companion",
+          "inclusions": [
+            "Lock-Watcher-iOS.docc",
+          ],
+        }, {
+          "target": "Lock-Watcher",
+          "inclusions": [
+            "Lock-Watcher-macOS.docc",
+          ],
+        },
+      ],
+    },
     { "kind": "folder", "path": "Configurations" },
     { "kind": "folder", "path": "Source", "target-membership": [ "Lock-Watcher", "Lock-Watcher-non-mas" ] },
     {
-      "kind": "group",
+      "kind": "folder",
       "path": "Resources",
-      "children": [
+      "membership-exceptions": [
         {
-          "path": "Colors.xcassets",
-          "target-membership": [
-            "Lock-Watcher-Companion/resources",
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
+          "target": "Lock-Watcher-Companion",
+          "inclusions": [
+            "Colors.xcassets",
+            "Preview Content/Preview Assets.xcassets",
+            "icon.icon",
           ],
         }, {
-          "path": "icon.icon",
-          "target-membership": [
-            "Lock-Watcher-Companion/resources",
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
+          "target": "Lock-Watcher",
+          "inclusions": [
+            "Assets.xcassets",
+            "Colors.xcassets",
+            "InfoPlist.xcstrings",
+            "Localizable.xcstrings",
+            "Preview Content/Preview Assets.xcassets",
+            "PrivacyInfo.xcprivacy",
+            "icon.icon",
+            "policy.html",
           ],
         }, {
-          "path": "InfoPlist.xcstrings",
-          "target-membership": [
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
-          ],
-        }, {
-          "kind": "group",
-          "path": "Preview Content",
-          "children": [
-            {
-              "path": "Preview Assets.xcassets",
-              "target-membership": [
-                "Lock-Watcher-Companion/resources",
-                "Lock-Watcher/resources",
-                "Lock-Watcher-non-mas/resources",
-              ],
-            },
-          ],
-        }, {
-          "path": "policy.html",
-          "encoding": "utf8",
-          "target-membership": [
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
-          ],
-        }, {
-          "kind": "group",
-          "path": "entitlements",
-          "children": [
-            { "path": "XPCAuthentication.entitlements", "encoding": "utf8" },
-            { "path": "XPCPower-non-mas.entitlements", "encoding": "utf8" },
-            { "path": "Lock_Watcher.entitlements", "encoding": "utf8" },
-            { "path": "Lock_Watcher-non-mas.entitlements", "encoding": "utf8" },
-            { "path": "XPCMail-non-mas.entitlements", "encoding": "utf8" },
-            { "path": "XPCMail.entitlements", "encoding": "utf8" },
-            { "path": "XPCPower.entitlements", "encoding": "utf8" },
-            { "path": "XPCAuthentication-non-mas.entitlements", "encoding": "utf8" },
-          ],
-        }, {
-          "path": "Localizable.xcstrings",
-          "target-membership": [
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
-          ],
-        }, {
-          "path": "PrivacyInfo.xcprivacy",
-          "target-membership": [
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
-          ],
-        }, {
-          "path": "Assets.xcassets",
-          "target-membership": [
-            "Lock-Watcher/resources",
-            "Lock-Watcher-non-mas/resources",
+          "target": "Lock-Watcher-non-mas",
+          "inclusions": [
+            "Assets.xcassets",
+            "Colors.xcassets",
+            "InfoPlist.xcstrings",
+            "Localizable.xcstrings",
+            "Preview Content/Preview Assets.xcassets",
+            "PrivacyInfo.xcprivacy",
+            "icon.icon",
+            "policy.html",
           ],
         },
-        { "path": "Info.plist", "encoding": "utf8" },
       ],
     }, {
       "kind": "folder",

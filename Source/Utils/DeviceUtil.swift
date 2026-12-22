@@ -16,6 +16,7 @@ enum Devices {
     case nonLaptop
 }
 
+/// Classifies the Mac this process runs on.
 protocol DeviceUtilProtocol {
     /// Fetches the device type based on the hardware model.
     func device() -> Devices
@@ -23,28 +24,24 @@ protocol DeviceUtilProtocol {
 
 /// `DeviceUtil` is a utility class that helps identify the type of macOS device.
 public class DeviceUtil: DeviceUtilProtocol {
-    /// Fetches the device type based on the hardware model.
+    /// Classifies the hardware model. A name without `MacBook` is matched against a hand-kept list of
+    /// identifiers, so a laptop missing from it reads as `.nonLaptop`.
     ///
-    /// - Returns: A `Devices` enumeration value representing the type of the device.
+    /// - Returns: `.nonLaptop` also when the model cannot be read.
     func device() -> Devices {
         var size: size_t = 0
         let name = "hw.model"
         
-        // Querying for the size of the data type for the given name.
         var res = sysctlbyname(name, nil, &size, nil, 0)
         
-        // If there's an error in fetching the size, return nonLaptop as a default.
         if res != 0 {
             return .nonLaptop
         }
         
-        // Preparing the array to store the device name.
         var ret = [CChar](repeating: 0, count: size + 1)
         
-        // Querying for the device name.
         res = sysctlbyname(name, &ret, &size, nil, 0)
         
-        // If successfully retrieved the name, check if it contains "MacBook", indicating it's a laptop.
         let device: String? = if res == 0 {
             ret.withUnsafeBufferPointer { buffer in
                 buffer.baseAddress.map { String(cString: $0) }

@@ -9,10 +9,9 @@ import SwiftUI
 
 /// A SwiftUI View that displays the last detected thief's image and a list of related images.
 struct LastThiefDetectionView: View {
-    /// The view model that provides data and behavior.
-    /// Uses `@State` for @Observable view models that are owned by this view.
+    /// Injected through the environment by ``MainView``.
     @Environment(LastThiefDetectionViewModel.self) var viewModel
-
+    
     var body: some View {
         let _ = Self.logViewChanges()
         VStack(alignment: .center, spacing: DesignSystem.Spacing.sm) {
@@ -23,27 +22,25 @@ struct LastThiefDetectionView: View {
             }
         }
     }
-
+    
     // MARK: - Extracted Views
-
-    /// Main content showing the selected snapshot
+    
     @ViewBuilder
     private func mainImageContent(lastImage: DatabaseDto, image: NSImage) -> some View {
         Text("LastSnapshot")
             .accessibilityIdentifier(AccessibilityID.Main.lastSnapshot)
-
+        
         mainSnapshotImage(lastImage: lastImage, image: image)
-
+        
         Text("\(lastImage.date, formatter: Date.defaultFormat)")
             .accessibilityIdentifier(AccessibilityID.Main.snapshotDate)
             .accessibilityLabel(AccessibilityLabel.Main.snapshotDate(lastImage.date.formatted()))
-
+        
         if viewModel.latestImages.count > 1 {
             imageGallery(selectedImage: lastImage)
         }
     }
-
-    /// The main snapshot image display
+    
     private func mainSnapshotImage(lastImage: DatabaseDto, image: NSImage) -> some View {
         Image(nsImage: image)
             .resizable()
@@ -60,8 +57,7 @@ struct LastThiefDetectionView: View {
             .accessibilityAddTraits(.isImage)
             .accessibilityAddTraits(.isButton)
     }
-
-    /// Horizontal gallery of all snapshots
+    
     private func imageGallery(selectedImage: DatabaseDto) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
@@ -78,8 +74,7 @@ struct LastThiefDetectionView: View {
         .accessibilityIdentifier(AccessibilityID.Main.imageGallery)
         .accessibilityLabel(AccessibilityLabel.Main.snapshotGallery)
     }
-
-    /// Individual gallery item
+    
     @ViewBuilder
     private func galleryItem(imageDto: DatabaseDto, index: Int, isSelected: Bool) -> some View {
         if let image = NSImage(data: imageDto.data) {
@@ -97,8 +92,7 @@ struct LastThiefDetectionView: View {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
     }
-
-    /// Gallery image with date overlay
+    
     private func galleryImageWithDate(image: NSImage, imageDto: DatabaseDto, isSelected: Bool) -> some View {
         ZStack(alignment: .bottom) {
             Image(nsImage: image)
@@ -106,7 +100,7 @@ struct LastThiefDetectionView: View {
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 .cornerRadius(DesignSystem.CornerRadius.sm)
-
+            
             Text("\(imageDto.date, formatter: Date.defaultFormat)")
                 .font(DesignSystem.Typography.callout)
                 .padding(DesignSystem.Spacing.xs)
@@ -114,8 +108,7 @@ struct LastThiefDetectionView: View {
                 .cornerRadius(DesignSystem.CornerRadius.sm)
         }
     }
-
-    /// Remove button for gallery items
+    
     private func removeButton(imageDto: DatabaseDto) -> some View {
         Button(action: {
             viewModel.remove(imageDto)
@@ -131,8 +124,7 @@ struct LastThiefDetectionView: View {
         .accessibilityLabel(AccessibilityLabel.Main.removeSnapshot)
         .accessibilityHint(AccessibilityHint.Main.tapToRemove)
     }
-
-    /// Empty state when no snapshots available
+    
     private var emptyStateView: some View {
         Text("Nothing to show")
             .font(DesignSystem.Typography.title2)

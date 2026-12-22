@@ -1,7 +1,7 @@
 //
 //  NetworkReachability.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 
@@ -11,8 +11,9 @@ import os
 
 /// Reports whether a network path is usable, and when it becomes usable again.
 protocol NetworkReachability: Sendable {
+    /// The last reported path state.
     var isOnline: Bool { get }
-
+    
     /// Yields each time the path turns usable after being unusable.
     func onlineEvents() -> AsyncStream<Void>
 }
@@ -29,10 +30,10 @@ final class NWPathMonitorReachability: NetworkReachability, @unchecked Sendable 
         var isStarted = false
         var continuations: [UUID: AsyncStream<Void>.Continuation] = [:]
     }
-
+    
     private let monitor = NWPathMonitor()
     private let state = OSAllocatedUnfairLock(initialState: State())
-
+    
     init() {
         monitor.pathUpdateHandler = { [state] path in
             let isOnline = path.status == .satisfied
@@ -44,16 +45,16 @@ final class NWPathMonitorReachability: NetworkReachability, @unchecked Sendable 
             waiting.forEach { $0.yield() }
         }
     }
-
+    
     deinit {
         monitor.cancel()
     }
-
+    
     var isOnline: Bool {
         startIfNeeded()
         return state.withLock { $0.isOnline }
     }
-
+    
     func onlineEvents() -> AsyncStream<Void> {
         startIfNeeded()
         let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -64,7 +65,7 @@ final class NWPathMonitorReachability: NetworkReachability, @unchecked Sendable 
         }
         return stream
     }
-
+    
     private func startIfNeeded() {
         let shouldStart = state.withLock { state -> Bool in
             defer { state.isStarted = true }

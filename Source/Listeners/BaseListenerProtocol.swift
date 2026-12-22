@@ -13,14 +13,14 @@ import Foundation
 /// specific system events, such as waking up from sleep or detecting
 /// a USB connection.
 public enum ListenerName: Int, CaseIterable, Sendable {
-    case onWakeUpListener           // Triggered when the system wakes up.
-    case onWrongPassword            // Triggered when a wrong password is entered.
-    case onBatteryPowerListener     // Triggered when the system switches to battery power.
-    case onUSBConnectionListener    // Triggered when a USB device is connected.
-    case onLoginListener            // Triggered when a user logs in.
-    case onDisplayListener          // Triggered when a display is attached while locked.
-    case onGeofenceListener         // Triggered when the Mac moves while locked.
-    case onLockedInputListener      // Triggered by keyboard or mouse input while locked.
+    case onWakeUpListener
+    case onWrongPassword
+    case onBatteryPowerListener
+    case onUSBConnectionListener
+    case onLoginListener
+    case onDisplayListener
+    case onGeofenceListener
+    case onLockedInputListener
 }
 
 /// The event type emitted by listeners through AsyncStream.
@@ -35,11 +35,10 @@ public typealias ListenerEvent = (ListenerName, TriggerType)
 ///   system APIs (NotificationCenter, XPC) that require main thread access.
 @MainActor
 public protocol BaseListenerProtocol: Sendable {
-    /// A boolean indicating whether the listener is currently running.
-    ///
-    /// This can be used to check if the listener is actively monitoring events.
+    /// Whether the listener is monitoring. It can be `false` while the stream from `start()` is still
+    /// open, for example a geofence without location authorization.
     var isRunning: Bool { get }
-
+    
     /// Starts the listener and returns an AsyncStream of events.
     ///
     /// When the listener detects its corresponding event, it yields
@@ -47,13 +46,13 @@ public protocol BaseListenerProtocol: Sendable {
     ///
     /// - Returns: An AsyncStream that emits `ListenerEvent` tuples when triggers are detected.
     func start() -> AsyncStream<ListenerEvent>
-
+    
     /// Stops the listener from monitoring its corresponding event.
     ///
     /// After calling this method, the listener will no longer detect its
     /// trigger until `start` is called again. The AsyncStream will finish.
     func stop()
-
+    
     /// `true` when the listener re-arms itself after an event, so `TriggerManager` keeps the instance instead of replacing it.
     var keepsRunningAfterEvent: Bool { get }
 }

@@ -11,54 +11,48 @@ import Observation
 import SwiftUI
 
 /// ViewModel for handling the settings and configuration of the app.
+/// Bindings write straight through to the settings, which are not observable themselves. Views refresh
+/// because ``AppSettingsProtocol`` is not class-bound, so a write through it mutates the observed property.
 @Observable
 @MainActor
 final class SettingsViewModel: DomainViewConstantProtocol {
     // MARK: - DomainViewConstantProtocol
-
-    /// Represents the constants related to the view settings.
+    
     typealias DomainViewConstant = SettingsDomain
-
-    /// Contains the view settings for the domain.
+    
     var viewSettings: SettingsDomain = .init()
-
+    
     // MARK: - Types
-
-    /// A closure type to handle trigger events.
+    
     typealias SettingsTriggerWatchBlock = Commons.TriggerClosure
-
+    
     // MARK: - Dependency injection
-
-    /// A manager responsible for handling thief related functionalities.
+    
     @ObservationIgnored
     private var thiefManager: ThiefManagerProtocol
-
-    /// Represents the app's settings.
+    
     private var settings: AppSettingsProtocol
-
+    
     @ObservationIgnored
     private let locationAuthorization: LocationAuthorizationProviding
-
+    
     @ObservationIgnored
     let push: PushPairingViewModel
-
+    
     @ObservationIgnored
     private let folders: any FolderOpening
-
+    
     @ObservationIgnored
     private var authorizationObservation: LocationAuthorizationObservation?
-
-    private var authorizationRevision = 0
-
-    // MARK: - Variables
-
-    /// Indicates if the information is hidden or shown.
-    var isInfoHidden = true
-
-    /// Indicates if access is granted to some resources.
-    var isAccessGranted = true
     
-    // Following bindings allow the views to read and modify the underlying settings' values.
+    /// Bumped so that views read the location status again, because Observation cannot track it.
+    private var authorizationRevision = 0
+    
+    // MARK: - Variables
+    
+    var isInfoHidden = true
+    
+    var isAccessGranted = true
     
     // MARK: - Bindings for UI settings
     
@@ -70,8 +64,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.ui.lastSettingsPage = $0.rawValue
         })
     }
-
-    /// Binding for toggling app protection.
+    
     var isProtected: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.options.isProtected
@@ -93,7 +86,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
     
     // MARK: - Bindings for Trigger settings
     
-    /// Each of these bindings represents a trigger for taking snapshots based on different events.
     var isUseSnapshotOnWakeUp: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.triggers.isUseSnapshotOnWakeUp
@@ -133,7 +125,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.triggers.isUseSnapshotOnUSBMount = $0
         })
     }
-
+    
     var isUseSnapshotOnDisplayAttach: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.triggers.isUseSnapshotOnDisplayAttach
@@ -141,7 +133,9 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.triggers.isUseSnapshotOnDisplayAttach = $0
         })
     }
-
+    
+    /// On only while access is granted or a request is pending, so a revoked grant reads as off without
+    /// clearing the stored choice.
     var isUseSnapshotOnLocationChange: Binding<Bool> {
         Binding<Bool>(get: {
             _ = self.authorizationRevision
@@ -155,7 +149,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.updateGeofenceTrigger(enabled: $0)
         })
     }
-
+    
     var isUseSnapshotOnLockedInput: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.triggers.isUseSnapshotOnLockedInput
@@ -163,7 +157,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.triggers.isUseSnapshotOnLockedInput = $0
         })
     }
-
+    
     var lockedInputDelay: Binding<Int> {
         Binding<Int>(get: {
             self.settings.triggers.lockedInputDelay
@@ -174,7 +168,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
     
     // MARK: - Bindings for Options settings
     
-    /// Number of actions to keep in history.
     var keepLastActionsCount: Binding<Int> {
         Binding<Int>(get: {
             self.settings.options.keepLastActionsCount
@@ -183,7 +176,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
         })
     }
     
-    /// Bindings for adding additional information to snapshots.
     var addLocationToSnapshot: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.options.addLocationToSnapshot
@@ -208,7 +200,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
         })
     }
     
-    /// Server for performing trace route.
     var traceRouteServer: Binding<String> {
         Binding<String>(get: {
             self.settings.options.traceRouteServer
@@ -219,7 +210,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
     
     // MARK: - Bindings for Sync settings
     
-    /// Binding for saving snapshots to disk.
     var isSaveSnapshotToDisk: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.sync.isSaveSnapshotToDisk
@@ -228,7 +218,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
         })
     }
     
-    /// Binding for sending notifications to mail.
     var isSendNotificationToMail: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.sync.isSendNotificationToMail
@@ -245,7 +234,6 @@ final class SettingsViewModel: DomainViewConstantProtocol {
         })
     }
     
-    /// Bindings related to different sync options.
     var isICloudSyncEnable: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.sync.isICloudSyncEnable
@@ -277,7 +265,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.sync.isUseSnapshotLocalNotification = $0
         })
     }
-
+    
     var isSendPushEnable: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.sync.isSendPushEnable
@@ -285,9 +273,9 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.sync.isSendPushEnable = $0
         })
     }
-
+    
     // MARK: - Bindings for Snapshot settings
-
+    
     var snapshotQuality: Binding<SnapshotQuality> {
         Binding<SnapshotQuality>(get: {
             self.settings.snapshot.quality
@@ -295,7 +283,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.snapshot.quality = $0
         })
     }
-
+    
     var snapshotOutputType: Binding<CaptureOutputType> {
         Binding<CaptureOutputType>(get: {
             self.settings.snapshot.outputType
@@ -303,7 +291,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.snapshot.outputType = $0
         })
     }
-
+    
     var snapshotVideoDuration: Binding<Int> {
         Binding<Int>(get: {
             self.settings.snapshot.videoDuration
@@ -312,7 +300,7 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.snapshot.videoDuration = min(max($0, range.lowerBound), range.upperBound)
         })
     }
-
+    
     var snapshotOutputSize: Binding<CameraSnapConfiguration.OutputSize> {
         Binding<CameraSnapConfiguration.OutputSize>(get: {
             self.settings.snapshot.outputSize
@@ -320,17 +308,17 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.settings.snapshot.outputSize = $0
         })
     }
-
+    
     var showsVideoDuration: Bool {
         settings.snapshot.outputType == .video
     }
-
+    
     var showsSnapshotQuality: Bool {
         settings.snapshot.outputType == .photo
     }
-
+    
     // MARK: - Bindings for Retention settings
-
+    
     /// A shorter period is held in `pendingKeepFiles` until confirmed, because applying it deletes older files at once.
     var keepFiles: Binding<RetentionPeriod> {
         Binding<RetentionPeriod>(get: {
@@ -339,21 +327,21 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             self.requestKeepFiles($0)
         })
     }
-
+    
     /// A shorter "Keep files" period waiting for the user's confirmation.
     var pendingKeepFiles: RetentionPeriod?
-
+    
     /// Takes the period the dialog presented, so the alert's own dismissal clearing `pendingKeepFiles` first cannot drop it.
     func confirmKeepFiles(_ period: RetentionPeriod) {
         pendingKeepFiles = nil
         guard period != settings.retention.keepFiles else { return }
         commitKeepFiles(period)
     }
-
+    
     func cancelPendingKeepFiles() {
         pendingKeepFiles = nil
     }
-
+    
     private func requestKeepFiles(_ period: RetentionPeriod) {
         let current = settings.retention.keepFiles
         guard period != current else { return }
@@ -364,20 +352,19 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             commitKeepFiles(period)
         }
     }
-
+    
     private func commitKeepFiles(_ period: RetentionPeriod) {
         settings.retention.keepFiles = period
         thiefManager.applyRetentionPolicy()
     }
-
-    /// Closure to be executed when access is granted.
+    
+    /// Called when the view appears while ``isAccessGranted`` is false.
     /// Ignored by observation as it's a callback infrastructure.
     @ObservationIgnored
     var accessGrantedBlock: Commons.EmptyClosure?
     
     // MARK: - initialiser
     
-    /// Initializer for the SettingsViewModel.
     init(settings: AppSettingsProtocol,
          thiefManager: ThiefManagerProtocol,
          locationAuthorization: LocationAuthorizationProviding = LocationAuthorizationService(),
@@ -389,26 +376,26 @@ final class SettingsViewModel: DomainViewConstantProtocol {
         self.folders = folders
         self.thiefManager = thiefManager
         self.locationAuthorization = locationAuthorization
-
+        
         authorizationObservation = locationAuthorization.observeAuthorization { [weak self] _ in
             self?.authorizationRevision += 1
         }
-
+        
         watchDropboxUserNameUpdate()
     }
-
+    
     /// Requests the thief manager to restart watchers based on updated settings.
     func restartWatching() {
         thiefManager.restartWatching()
     }
-
+    
     /// Asks for location access before the geofence trigger turns on; a refusal turns the flag back off.
     func updateGeofenceTrigger(enabled: Bool) {
         guard enabled else {
             restartWatching()
             return
         }
-
+        
         locationAuthorization.requestAuthorization { [weak self] isGranted in
             guard let self else { return }
             if !isGranted {
@@ -420,39 +407,38 @@ final class SettingsViewModel: DomainViewConstantProtocol {
             }
         }
     }
-
+    
     func requestSnapshotLocationAuthorization(completion: @escaping @MainActor (Bool) -> Void) {
         locationAuthorization.requestAuthorization(completion: completion)
     }
-
+    
     func refreshLocationAuthorization() {
         locationAuthorization.refreshAuthorization()
     }
-
+    
     /// Enables or disables the location manager in the thief manager.
     func setupLocationManager(enable: Bool) {
         thiefManager.setupLocationManager(enable: enable)
     }
-
+    
     /// Shows the folder of locally saved incidents in Finder.
     func openLocalFolder() {
         guard let url = folders.localFolder() else { return }
         folders.reveal(url)
     }
-
+    
     /// Shows the iCloud Documents folder in Finder; resolving the container can block, so it runs off the main actor.
     func openICloudFolder() async {
         let folders = folders
         guard let url = await Task.detached(operation: { folders.iCloudFolder() }).value else { return }
         folders.reveal(url)
     }
-
+    
     /// Observes any updates to the Dropbox user's name and updates the setting accordingly.
     private func watchDropboxUserNameUpdate() {
         Task { [weak self] in
             guard let self else { return }
             for await name in thiefManager.dropboxUserNameUpdates {
-                // Already on MainActor, update directly
                 settings.sync.dropboxName = name
             }
         }
@@ -465,33 +451,34 @@ protocol FolderOpening: Sendable {
     func localFolder() -> URL?
     /// The iCloud Documents folder, created when missing; nil when iCloud is unavailable. Blocking: call off the main thread.
     func iCloudFolder() -> URL?
+    /// Opens the folder in Finder.
     @MainActor
     func reveal(_ url: URL)
 }
 
+/// ``FolderOpening`` on the real file system. A failed folder creation is ignored and the URL is still returned.
 struct FinderFolderOpener: FolderOpening {
     func localFolder() -> URL? {
         FileSystemUtil().incidentDirectory.flatMap(Self.created)
     }
-
+    
     func iCloudFolder() -> URL? {
         FileManager.default.url(forUbiquityContainerIdentifier: nil)
             .map { $0.appendingPathComponent("Documents") }
             .flatMap(Self.created)
     }
-
+    
     @MainActor
     func reveal(_ url: URL) {
         NSWorkspace.shared.open(url)
     }
-
+    
     private static func created(_ url: URL) -> URL? {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
 }
 
-/// Extension to provide preview instance for the SettingsViewModel.
 #if DEBUG
     extension SettingsViewModel {
         static var preview: SettingsViewModel {

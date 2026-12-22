@@ -32,14 +32,8 @@ extension NSApplication: ApplicationPolicyProtocol {
 }
 
 extension NSApplication {
-    /// Toggles the visibility of the application's icon on the Dock.
-    ///
-    /// If the `hidden` parameter is `true`, the application's Dock icon is hidden, and the application behaves like an accessory application.
-    /// If `false`, the application's Dock icon is shown, and the application behaves like a regular application.
-    ///
-    /// - Parameters:
-    ///   - hidden: A Boolean value that determines whether to hide or show the Dock icon.
-    ///   - app: An instance conforming to `NSApplication` and `ApplicationPolicyProtocol`. Defaults to the shared `NSApplication` instance.
+    /// Shows or hides the Dock icon by switching the activation policy.
+    /// Either way, it also activates the app and brings its first window to the front.
     static func setDockIcon(hidden: Bool, app: NSApplication & ApplicationPolicyProtocol = NSApplication.shared) {
         let policy: NSApplication.ActivationPolicy = hidden ? .accessory : .regular
         app.setActivation(policy: policy)

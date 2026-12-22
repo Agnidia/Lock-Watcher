@@ -16,6 +16,7 @@ enum PreviewMode {
         isEnabled(environment: ProcessInfo.processInfo.environment)
     }
     
+    /// Matching ignores case and accepts other truthy spellings than `1`.
     static func isEnabled(environment: [String: String]) -> Bool {
         guard let raw = environment[variable]?.lowercased() else { return false }
         return ["1", "true", "yes", "on"].contains(raw)

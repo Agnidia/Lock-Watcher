@@ -58,7 +58,8 @@ swiftformat .
 # Run tests
 xcodebuild test -project Lock-Watcher.xcodeproj -scheme Lock-Watcher -destination 'platform=macOS'
 
-# iOS companion and push tests: README.md § iPhone Push Alerts (scheme Lock-Watcher-Companion)
+# iOS companion tests: Documentation/Lock-Watcher-iOS.docc/GettingStarted.md (scheme Lock-Watcher-Companion)
+# Push notifier tests: Documentation/Lock-Watcher-macOS.docc/GettingStarted.md
 
 # Reset app permissions (development)
 tccutil reset All com.igrsoft.Lock-Watcher
@@ -81,8 +82,8 @@ swiftformat . && xcodebuild test -project Lock-Watcher.xcodeproj -scheme Lock-Wa
 - **`Source/Managers/`** - Core business logic
   - TriggerManager - Listener orchestration
   - ThiefManager - Capture orchestration
-  - DatabaseManager - Encrypted storage
-  - AuthentificationManager - Password/biometric auth
+  - DatabaseManager - Local history (JSON through EasyStash, not encrypted)
+  - AuthenticationManager - Password/biometric auth
 - **`Source/Listeners/`** - Event trigger listeners
   - WakeUpListener, PowerListener, USBListener, LoginListener
   - DisplayListener, GeofenceListener, LockedInputListener (fire only while locked, via LockGraceGate)
@@ -106,6 +107,11 @@ swiftformat . && xcodebuild test -project Lock-Watcher.xcodeproj -scheme Lock-Wa
 - **`XPCAuthentication/`** - Biometric auth (Swift)
 - **`XPCMail/`** - Email delivery (Obj-C, Non-MAS only)
 - **`XPCPower/`** - Power management
+
+### Documentation
+
+- **`Documentation/Lock-Watcher-macOS.docc/`** - DocC catalog of the Mac app (target `Lock-Watcher`)
+- **`Documentation/Lock-Watcher-iOS.docc/`** - DocC catalog of the companion (target `Lock-Watcher-Companion`)
 
 ### Resources
 
@@ -143,21 +149,21 @@ rg -n "Sendable" Source/
 
 | Feature | MAS | Non-MAS |
 |---------|-----|---------|
-| Bundle ID | com.igrsoft.Lock-Watcher | com.igrsoft.Lock-Watcher-nonmas |
+| Bundle ID | com.igrsoft.Lock-Watcher | com.igrsoft.Lock-Watcher (same as MAS) |
 | Scheme | Lock-Watcher | Lock-Watcher-non-mas |
 | Wrong Password Listener | No | Yes |
 | Mail Notifier | No | Yes |
 | XPCMail Service | No | Yes |
 
-The iOS companion has one target and no Non-MAS variant. Its setup and key handling are in README.md § iPhone Push Alerts.
+The iOS companion has one target and no Non-MAS variant. Its setup is in `Documentation/Lock-Watcher-iOS.docc/GettingStarted.md`, and key handling is in `Documentation/Lock-Watcher-macOS.docc/APNsKeyManagement.md`.
 
 ### Conditional Compilation
 
 ```swift
-#if MAS
-    // Mac App Store compliant code
-#else
+#if NON_MAS_CONFIG
     // Non-MAS build - full features
+#else
+    // Mac App Store compliant code
 #endif
 ```
 
@@ -175,9 +181,9 @@ The iOS companion has one target and no Non-MAS variant. Its setup and key handl
 
 - **NEVER** commit tokens, API keys, or credentials
 - **NEVER** log sensitive data (use Logger with privacy levels)
-- Use Keychain for credential storage (via AuthentificationManager)
+- Use Keychain for credential storage (via AuthenticationManager)
 - Configuration via `.xcconfig` files
-- APNs `.p8` keys come from Xcode Cloud secrets only; key handling and the rotation runbook are in README.md § iPhone Push Alerts
+- APNs `.p8` keys come from Xcode Cloud secrets only; key handling and the rotation runbook are in `Documentation/Lock-Watcher-macOS.docc/APNsKeyManagement.md`
 
 ### Safe Operations
 
@@ -231,8 +237,8 @@ The iOS companion has one target and no Non-MAS variant. Its setup and key handl
 |---------|-------|
 | Platform | macOS 15.0+ |
 | Localization | English (en), Ukrainian (uk) |
-| Storage | EasyStash (encrypted local storage) |
-| Cloud | iCloud (CloudKit), Dropbox SDK |
+| Storage | EasyStash (local JSON files, not encrypted) |
+| Cloud | iCloud (iCloud Documents), Dropbox SDK |
 | Camera | CameraSnap library (0.3.1+, photo or H.264 video) |
 | Privacy Manifest | PrivacyInfo.xcprivacy (NSPrivacyAccessedAPICategoryFileTimestamp C617.1, NSPrivacyAccessedAPICategoryUserDefaults CA92.1) |
 | Auto-Launch | LaunchAtLogin |

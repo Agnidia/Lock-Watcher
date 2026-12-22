@@ -34,7 +34,7 @@ final class UserDefaultTests: XCTestCase {
         
         XCTAssertEqual(wrapper.wrappedValue, 5)
     }
-
+    
     /// 2. Test if the setter correctly encodes and saves a value.
     func testSetter() throws {
         let userDefaults = try XCTUnwrap(MockUserDefaults(suiteName: Secrets.userDefaultsId))
@@ -46,7 +46,7 @@ final class UserDefaultTests: XCTestCase {
         
         XCTAssertEqual(decodedValue, 10)
     }
-
+    
     /// 3. Test if the getter correctly retrieves and decodes a value.
     func testGetter() throws {
         let userDefaults = try XCTUnwrap(MockUserDefaults(suiteName: Secrets.userDefaultsId))

@@ -16,6 +16,7 @@ enum ProTint {
     static let uiColor = UIColor(displayP3Red: components.red, green: components.green, blue: components.blue, alpha: 1)
 }
 
+/// The Pro tab: the offer for a free account, the owned plan for a Pro one.
 struct ProView: View {
     private static let termsURL = URL(string: "https://agnidia.com/info/app/lockwatcher/terms.html")
     private static let privacyURL = URL(string: "https://agnidia.com/info/app/lockwatcher/policy.html")
@@ -216,6 +217,7 @@ private struct ProComparisonCard: View {
 
 // MARK: - Plans
 
+/// Shows redacted placeholders while prices load and a retry when there are none.
 private struct ProPlanPicker: View {
     private static let placeholders = [
         ProPlan(id: "placeholder.1", kind: .year, title: "Pro Yearly", price: "$0.00", monthlyEquivalent: "$0.00", savingsPercent: nil),

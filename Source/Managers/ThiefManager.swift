@@ -19,21 +19,32 @@ import UserNotifications
 ///   - Manages `TriggerManager` which is `@MainActor`
 @MainActor
 protocol ThiefManagerProtocol: Sendable {
+    /// Captures an incident for the latest trigger type; `false` when nothing was captured.
     func detectedTrigger() async -> Bool
     
+    /// Reapplies the trigger settings to the listeners.
     func restartWatching()
     
+    /// The incident history.
     var databaseManager: any DatabaseManagerProtocol { get }
     
+    /// Starts or stops the location updates whose latest coordinate is stamped on captures.
     func setupLocationManager(enable: Bool)
     
+    /// Opens the file of the record whose formatted date equals `identifier`; does nothing when no
+    /// record or file matches.
     func showSnapshot(identifier: String)
     
+    /// Finishes Dropbox OAuth with the redirect URL. Returns the display name, or an empty string on
+    /// failure, and also publishes it on `dropboxUserNameUpdates`.
     func completeDropboxAuthWith(url: URL) async -> String
     
+    /// Every access makes a new stream and sends later names to it, so only the newest consumer
+    /// receives them.
     var dropboxUserNameUpdates: AsyncStream<String> { get }
     
-    /// Cleans all data: resets database and app settings to defaults.
+    /// Cleans all data: resets database and app settings to defaults, then restarts watching.
+    /// Captured files on disk are kept.
     func cleanAll()
     
     /// Re-runs retention after the "Keep files" setting changed; returns at once.
@@ -49,9 +60,11 @@ struct ThiefManagerDependencies {
     var networkUtil: any NetworkUtilProtocol
     var posterExtractor: any PosterFrameExtracting
     var retention: any RetentionManaging
+    /// Replaces the camera with a placeholder image and records it as a `.debug` trigger.
     var isImageCaptureDebug: Bool
     /// False in tests, which must not take over the app's notification delegate.
     var installsNotificationDelegate: Bool
+    /// Pause after a placeholder capture, before the trigger call returns.
     var debugCaptureDelay: Duration
     var cameraAccessNotice: any CameraAccessNoticePresenting
     
@@ -64,7 +77,9 @@ struct ThiefManagerDependencies {
         #endif
         return DatabaseManager(settings: settings)
     }
-
+    
+    /// The production collaborators. A DEBUG process hosting unit tests gets
+    /// ``DisabledRetentionManager``, so it never deletes user files.
     @MainActor
     static func live(settings: AppSettingsProtocol) -> ThiefManagerDependencies {
         let camera = CameraSnapCamera()
@@ -100,6 +115,7 @@ struct ThiefManagerDependencies {
 final class ThiefManager: NSObject, ThiefManagerProtocol {
     // MARK: - Typealiases
     
+    /// Called on the main actor with each processed incident.
     typealias WatchBlock = Commons.ThiefClosure
     
     /// What the camera produced for one trigger, before it is stored.
@@ -149,24 +165,19 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
     private var isStillQueued = false
     
     /// store ThiefDto in database
-    ///
     var databaseManager: any DatabaseManagerProtocol
     
     /// fetch ip address and trace route
-    ///
     private let networkUtil: any NetworkUtilProtocol
     
     private let fileSystemUtil: any FileSystemUtilProtocol
     
     /// fetch current location
-    ///
     private(set) var locationManager = CLLocationManager()
     private var coordinate: CLLocationCoordinate2D?
     
-    /// AsyncStream for Dropbox username updates
     private var dropboxUserNameContinuation: AsyncStream<String>.Continuation?
     
-    /// Provides an AsyncStream of Dropbox username updates
     var dropboxUserNameUpdates: AsyncStream<String> {
         AsyncStream { continuation in
             self.dropboxUserNameContinuation = continuation
@@ -175,6 +186,8 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
     
     // MARK: - initialiser
     
+    /// Starts watching at once and runs the launch retention pass. With the live dependencies it also
+    /// becomes the notification center delegate.
     init(settings: AppSettingsProtocol,
          dependencies: ThiefManagerDependencies? = nil,
          triggerManager: TriggerManagerProtocol = TriggerManager(),
@@ -217,8 +230,6 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
     
     // MARK: - public
     
-    /// These methods define how the manager should behave when various events occur.
-    /// Sets up the location manager, either enabling or disabling location updates.
     func setupLocationManager(enable: Bool) {
         if enable {
             locationManager.delegate = self
@@ -229,23 +240,26 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
         }
     }
     
-    /// Stops watching for triggers.
     func stopWatching() {
         logger.debug("Stop Watching")
         triggerManager.stop()
     }
     
-    /// Restarts the trigger watching mechanism
     func restartWatching() {
         startWatching(watchBlock)
     }
     
-    /// Detects and processes any triggers.
     func detectedTrigger() async -> Bool {
         await detectedTrigger(for: lastThiefDetection)
     }
     
-    /// Captures and processes one incident; returns false when nothing was captured or the trigger was coalesced.
+    /// Captures one incident, then sends and records it.
+    ///
+    /// While one trigger holds the camera, one more waits and then takes a still; further triggers are
+    /// dropped. A denied camera is reported to the user only the first time.
+    ///
+    /// - Returns: `false` when the trigger was coalesced, camera access is denied or the camera returned
+    ///   nothing. `true` does not mean the record was stored.
     func detectedTrigger(for type: TriggerType) async -> Bool {
         logger.debug("Detected triggered action: \(type.rawValue)")
         
@@ -352,6 +366,8 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
         await camera.capturePhoto(captureConfiguration).map { .photo($0) }
     }
     
+    /// Falls back to a photo when the duration is out of range, the incident folder is unavailable or
+    /// recording fails.
     private func captureVideo() async -> CapturedMedia? {
         let seconds = settings.snapshot.videoDuration
         guard SnapshotSettings.videoDurationRange.contains(seconds) else {
@@ -405,7 +421,8 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
         }
     }
     
-    /// Stores the capture, sends it, records it, and runs retention.
+    /// Stores the capture, sends it, records it and runs retention, in that order, because retention
+    /// reads the delivery report. A photo that cannot be stored is neither sent nor recorded.
     private func processCapture(_ captured: CapturedMedia, triggerType: TriggerType, date: Date) async {
         let snapshot: NSImage?
         let filePath: URL?
@@ -463,7 +480,6 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
         watchBlock(dto)
     }
     
-    /// Starts watching for triggers.
     private func startWatching(_ watchBlock: @escaping WatchBlock = { _ in }) {
         logger.debug("Start Watching")
         
@@ -490,7 +506,6 @@ final class ThiefManager: NSObject, ThiefManagerProtocol {
     }
 }
 
-/// Location Manager Delegate Methods
 extension ThiefManager: @MainActor CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         coordinate = locations.last?.coordinate
@@ -513,7 +528,6 @@ extension ThiefManager: @MainActor CLLocationManagerDelegate {
     }
 }
 
-/// User Notification Center Delegate Methods:
 extension ThiefManager: @MainActor UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ centre: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let identifier = response.notification.request.identifier
@@ -531,25 +545,25 @@ extension ThiefManager: @MainActor UNUserNotificationCenterDelegate {
                 continuation.finish()
             }
         }
-    
+        
         func completeDropboxAuthWith(url: URL) async -> String {
             ""
         }
-    
+        
         func showSnapshot(identifier: String) {}
-    
+        
         func setupLocationManager(enable: Bool) {}
-    
+        
         func detectedTrigger() async -> Bool {
             true
         }
-    
+        
         func restartWatching() {}
-    
+        
         func cleanAll() {}
-    
+        
         func applyRetentionPolicy() {}
-    
+        
         var databaseManager: any DatabaseManagerProtocol = DatabaseManagerPreview()
     }
 #endif

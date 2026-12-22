@@ -8,11 +8,11 @@
 import AppKit
 import SwiftUI
 
-/// The push channel block in the Sync section.
+/// The push channel block on the Notifications page.
 struct PushSettingsView: View {
     @Binding var isEnabled: Bool
     @Bindable var model: PushPairingViewModel
-
+    
     /// The toggle, the pairing status row and the advanced key row. The task and the sheet sit on the toggle so they run once.
     var body: some View {
         Toggle(isOn: $isEnabled) {
@@ -26,9 +26,9 @@ struct PushSettingsView: View {
         .sheet(isPresented: $model.isPairingSheetPresented) {
             PushPairingSheet(model: model)
         }
-
+        
         PushPairingStatusView(phase: PushBlockPhase.make(isEnabled: isEnabled, pairing: model.pairing), model: model)
-
+        
         if isEnabled, !AppSettings.isMASBuild {
             OwnAPNsKeyView(model: model)
         }
@@ -38,9 +38,9 @@ struct PushSettingsView: View {
 /// What the iPhone companion is and where to get it. The companion shares the Mac app's App Store record (universal purchase), so one link serves both.
 struct CompanionDownloadView: View {
     static let storeURL = URL(string: "https://apps.apple.com/app/lock-watcher/id1583462846")!
-
+    
     @Environment(\.openURL) private var openURL
-
+    
     var body: some View {
         LabeledContent {
             Button {
@@ -61,10 +61,11 @@ struct CompanionDownloadView: View {
     }
 }
 
+/// The pairing status row with its pair, forget or re-pair button; empty while push is off.
 struct PushPairingStatusView: View {
     let phase: PushBlockPhase
     let model: PushPairingViewModel
-
+    
     var body: some View {
         switch phase {
         case .disabled:
@@ -97,9 +98,10 @@ struct PushPairingStatusView: View {
     }
 }
 
+/// The QR scan sheet. The scan runs in its `.task`, so dismissing the sheet stops the camera.
 struct PushPairingSheet: View {
     let model: PushPairingViewModel
-
+    
     var body: some View {
         VStack(spacing: DesignSystem.Spacing.sm) {
             Text("PushPairTitle")
@@ -127,7 +129,7 @@ struct PushPairingSheet: View {
             await model.runScan()
         }
     }
-
+    
     @ViewBuilder
     private var scannerArea: some View {
         switch model.scanPhase {
@@ -163,15 +165,16 @@ struct PushPairingSheet: View {
 }
 
 /// Advanced: the owner's own APNs key, for a companion built under the owner's team.
+/// The key text is cleared from the form after every save attempt.
 struct OwnAPNsKeyView: View {
     let model: PushPairingViewModel
-
+    
     @State private var keyID = ""
     @State private var teamID = ""
     @State private var topic = ""
     @State private var pem = ""
     @State private var isInvalid = false
-
+    
     var body: some View {
         DisclosureGroup("PushOwnKeyTitle") {
             VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
@@ -203,7 +206,7 @@ struct OwnAPNsKeyView: View {
             }
         }
     }
-
+    
     private func save() {
         isInvalid = !model.saveOwnKey(keyID: keyID, teamID: teamID, topic: topic, pem: pem)
         pem = ""
@@ -219,7 +222,7 @@ struct OwnAPNsKeyView: View {
     #Preview("Push block") {
         PushSettingsGallery()
     }
-
+    
     #Preview("Companion download") {
         Form {
             CompanionDownloadView()
@@ -227,7 +230,7 @@ struct OwnAPNsKeyView: View {
         .formStyle(.grouped)
         .frame(width: 480)
     }
-
+    
     #Preview("Pairing status") {
         let model = PushPairingViewModel.preview()
         let phases: [PushBlockPhase] = [
@@ -236,7 +239,7 @@ struct OwnAPNsKeyView: View {
             .paired(environment: .sandbox, pairedAt: Date(timeIntervalSince1970: 1_793_000_000)),
             .needsRepair,
         ]
-
+        
         Form {
             ForEach(Array(phases.enumerated()), id: \.offset) { _, phase in
                 PushPairingStatusView(phase: phase, model: model)
@@ -245,11 +248,11 @@ struct OwnAPNsKeyView: View {
         .formStyle(.grouped)
         .frame(width: 480)
     }
-
+    
     #Preview("Pairing sheet") {
         PushPairingSheet(model: .preview(.unpaired))
     }
-
+    
     #Preview("Own APNs key") {
         Form {
             OwnAPNsKeyView(model: .preview())

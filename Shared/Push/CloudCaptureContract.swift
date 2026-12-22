@@ -11,7 +11,7 @@ import Foundation
 public enum CloudCaptureContract {
     /// Folder of the iCloud container that holds the captures. The companion reads the same folder through the documents scope of its metadata query.
     public static let folderName = "Documents"
-
+    
     /// Lowercase extensions of the still images the companion shows; videos are saved as `.mov` and are not listed.
     public static let stillExtensions: Set<String> = ["jpeg", "jpg", "png", "heic"]
 }

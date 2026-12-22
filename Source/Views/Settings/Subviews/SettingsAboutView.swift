@@ -13,7 +13,7 @@ import SwiftUI
 struct SettingsAboutView: View {
     /// This app's sibling apps shown as cards; the lookup runs when the page opens.
     static let appStoreIDs = [6_759_503_967, 1_661_688_468, 6_471_902_188]
-
+    
     var body: some View {
         CustomizedAboutView(
             configuration: .init(

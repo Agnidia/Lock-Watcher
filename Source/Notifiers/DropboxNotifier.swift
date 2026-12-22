@@ -11,82 +11,80 @@ import CoreLocation
 
 /// An additional protocol to handle Dropbox authentication completion.
 protocol DropboxNotifierProtocol {
+    /// Finishes OAuth with the redirect URL; returns the display name, or an empty string on failure.
     func completeDropboxAuthWith(url: URL) async -> String
 }
 
 /// A service responsible for handling and sending image notifications to Dropbox.
 ///
-/// - Note: `@unchecked Sendable` is required because:
-///   - `DropboxClient` from SwiftyDropbox is not marked `Sendable` but is thread-safe per SDK documentation
-///   - The client is only accessed from async contexts with proper await boundaries
+/// Uploads use the client read at `init` or after a completed OAuth redirect.
+///
+/// - Note: Not declared `Sendable`. The OAuth completion writes `client`, and `send(_:)` reads it,
+///   without synchronisation.
 final class DropboxNotifier: NotifierProtocol, DropboxNotifierProtocol {
     // MARK: - Dependency injection
-
-    /// Logger instance responsible for capturing and logging events or errors.
+    
     private let logger: LogProtocol
-
+    
     // MARK: - Variables
-
+    
     /// A client to interact with the Dropbox API.
     /// - Note: Thread-safe per SwiftyDropbox SDK documentation.
     private var client: DropboxClient?
-
+    
     // MARK: - Initializer
-
-    /// Initializes a new instance of the `DropboxNotifier`.
-    ///
-    /// - Parameter logger: An optional logger instance for capturing and logging events.
+    
     init(logger: LogProtocol = Log(category: .dropboxNotifier)) {
         self.logger = logger
         client = DropboxClientsManager.authorizedClient
     }
-
+    
     // MARK: - Public methods
-
-    /// Registers the notifier with the provided application settings.
+    
+    /// Configures the Dropbox SDK with the app key. Call once per process and before `authorize(on:)`,
+    /// because the SDK traps on a second setup.
     ///
-    /// - Parameter settings: The application settings to configure the Dropbox notifier.
+    /// - Parameter settings: Unused.
     func register(with settings: AppSettingsProtocol) {
-        // Setup the Dropbox client with the application's key.
         DropboxClientsManager.setupWithAppKeyDesktop(Secrets.dropboxKey)
     }
-
+    
     /// Uploads the movie of a video record, then the still annotated with the record's details.
     ///
-    /// - Throws: `NotifierError` if the upload fails.
+    /// - Throws: `NotifierError` when there is no file, client or image data, or the upload fails.
     func send(_ thiefDto: ThiefDto) async throws {
         guard let media = thiefDto.media else {
             logger.error("wrong file path")
             throw NotifierError.invalidFilePath
         }
-
+        
         guard let client else {
             throw NotifierError.authenticationRequired
         }
-
+        
         logger.debug("send: \(thiefDto)")
-
+        
         if case .video(let movie, _) = media {
             try await upload(path: "/\(movie.lastPathComponent)") { client.files.upload(path: $0, input: movie) }
         }
-
+        
         guard let filePath = thiefDto.filePath else {
             return
         }
-
+        
         var image = NSImage(contentsOf: filePath)
         let info = thiefDto.description()
         if !info.isEmpty {
             image = image?.imageWithText(text: info)
         }
-
+        
         guard let data = image?.jpegData(quality: thiefDto.compressionFactor), !data.isEmpty else {
             throw NotifierError.emptyData
         }
-
+        
         try await upload(path: "/\(filePath.lastPathComponent)") { client.files.upload(path: $0, input: data) }
     }
-
+    
     private func upload(path: String, request: (String) -> UploadRequest<Files.FileMetadataSerializer, Files.UploadErrorSerializer>) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             request(path)
@@ -106,7 +104,7 @@ final class DropboxNotifier: NotifierProtocol, DropboxNotifierProtocol {
                 }
         }
     }
-
+    
     /// Initiates the Dropbox authentication flow.
     ///
     /// - Parameter controller: The view controller from which the authentication flow is started.
@@ -120,7 +118,7 @@ final class DropboxNotifier: NotifierProtocol, DropboxNotifierProtocol {
                                                         scopeRequest: scopeRequest)
     }
     
-    /// Logs out from the currently authenticated Dropbox account.
+    /// Unlinks the SDK's clients. An existing instance keeps the client it already holds.
     static func logout() {
         DropboxClientsManager.unlinkClients()
     }
@@ -133,7 +131,7 @@ final class DropboxNotifier: NotifierProtocol, DropboxNotifierProtocol {
         await MainActor.run {
             NSApp.activate(ignoringOtherApps: true)
         }
-
+        
         return await withCheckedContinuation { continuation in
             DropboxClientsManager.handleRedirectURL(url, includeBackgroundClient: false) { [weak self] authResult in
                 switch authResult {

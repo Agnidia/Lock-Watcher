@@ -9,7 +9,7 @@
     import AppKit
     import os
     import SwiftUI
-
+    
     /// Keychain-free store for previews, DEBUG fixtures and tests.
     final class InMemoryAPNsCredentialStore: APNsCredentialStoring, @unchecked Sendable {
         private struct State: Sendable {
@@ -17,19 +17,19 @@
             var needsRepair = false
             var byok: BYOKCredentials?
         }
-
+        
         private let state: OSAllocatedUnfairLock<State>
         private let notificationCenter: NotificationCenter
-
+        
         init(device: PairedDevice? = nil, needsRepair: Bool = false, notificationCenter: NotificationCenter = NotificationCenter()) {
             state = OSAllocatedUnfairLock(initialState: State(device: device, needsRepair: needsRepair))
             self.notificationCenter = notificationCenter
         }
-
+        
         func pairedDevice() -> PairedDevice? {
             state.withLock { $0.device }
         }
-
+        
         func savePairedDevice(_ device: PairedDevice) throws {
             state.withLock {
                 $0.device = device
@@ -37,7 +37,7 @@
             }
             notifyChange()
         }
-
+        
         func markNeedsRepair() {
             state.withLock {
                 $0.device = nil
@@ -45,7 +45,7 @@
             }
             notifyChange()
         }
-
+        
         func clearPairing() {
             state.withLock {
                 $0.device = nil
@@ -53,7 +53,7 @@
             }
             notifyChange()
         }
-
+        
         func pairingStatus() -> PairingStatus {
             state.withLock { state in
                 if let device = state.device {
@@ -62,26 +62,26 @@
                 return state.needsRepair ? .needsRepair : .unpaired
             }
         }
-
+        
         func byokCredentials() -> BYOKCredentials? {
             state.withLock { $0.byok }
         }
-
+        
         func saveBYOK(_ credentials: BYOKCredentials) throws {
             state.withLock { $0.byok = credentials }
             notifyChange()
         }
-
+        
         func clearBYOK() {
             state.withLock { $0.byok = nil }
             notifyChange()
         }
-
+        
         private func notifyChange() {
             notificationCenter.post(name: .pushPairingDidChange, object: nil)
         }
     }
-
+    
     /// Emits scripted codes in place of the camera.
     final class StubQRCodeScanner: QRCodeScanning, @unchecked Sendable {
         private struct State: Sendable {
@@ -90,21 +90,21 @@
             var startCount = 0
             var stopCount = 0
         }
-
+        
         private let state: OSAllocatedUnfairLock<State>
-
+        
         init(codes: [String] = [], isUnavailable: Bool = false) {
             state = OSAllocatedUnfairLock(initialState: State(codes: codes, isUnavailable: isUnavailable))
         }
-
+        
         var startCount: Int {
             state.withLock { $0.startCount }
         }
-
+        
         var stopCount: Int {
             state.withLock { $0.stopCount }
         }
-
+        
         func codes() async throws -> AsyncStream<String> {
             let current = state.withLock { state -> State in
                 state.startCount += 1
@@ -118,32 +118,32 @@
                 continuation.finish()
             }
         }
-
+        
         func stop() async {
             state.withLock { $0.stopCount += 1 }
         }
-
+        
         @MainActor
         func makePreviewLayer() -> CALayer? {
             nil
         }
     }
-
+    
     @MainActor
     final class StubCameraAuthorizer: CameraAuthorizing {
         var isGranted: Bool
         private(set) var requestCount = 0
-
+        
         init(isGranted: Bool = true) {
             self.isGranted = isGranted
         }
-
+        
         func requestAccess() async -> Bool {
             requestCount += 1
             return isGranted
         }
     }
-
+    
     enum PushPairingFixture: String, CaseIterable {
         case unpaired
         case paired
@@ -151,10 +151,10 @@
         case cameraDenied
         case invalidCode
     }
-
+    
     extension PushPairingViewModel {
         static let previewTopic = "com.igrsoft.Lock-Watcher"
-
+        
         static func preview(_ fixture: PushPairingFixture = .unpaired) -> PushPairingViewModel {
             let store = switch fixture {
             case .paired:
@@ -179,7 +179,7 @@
                                         scanPhase: scanPhase)
         }
     }
-
+    
     /// Every push state on one canvas, for previews and DV screenshots.
     struct PushSettingsGallery: View {
         var body: some View {

@@ -16,7 +16,7 @@ final class DateExtensionTests: XCTestCase {
         XCTAssertEqual(Date.defaultFormat.locale, .init(identifier: "en"))
         XCTAssertEqual(Date.defaultFormat.timeZone, .gmt)
     }
-
+    
     func testDefaultFormatFormatting() {
         // Create a known date for testing. E.g., January 1, 2000, 12:34 PM
         // Note: This date setup assumes GMT. Adjust if you want a different time zone.
@@ -32,10 +32,10 @@ final class DateExtensionTests: XCTestCase {
             XCTFail("Failed to create a known date")
             return
         }
-
+        
         // Format the known date using the extension
         let formattedDate = Date.defaultFormat.string(from: knownDate)
-
+        
         // Check the formatted string
         // This expected value assumes the US locale. Adjust based on the default locale or explicitly set the locale of the defaultFormat.
         XCTAssertEqual(formattedDate, "1/1/08, 12:34 PM")

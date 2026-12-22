@@ -7,4 +7,5 @@
 
 import CoreLocation
 
+/// `@unchecked` is safe because the type is a plain value of two `Double`s with no shared state.
 extension CLLocationCoordinate2D: @retroactive @unchecked Sendable {}

@@ -15,7 +15,7 @@ final class NSImageExtensionTests: XCTestCase {
         // The asset catalog has no "AppIcon" image, so the fixture is drawn in code.
         sampleImage = .testImage(size: NSSize(width: 64, height: 48))
     }
-
+    
     /// Check if the returned image size remains the same after adding text.
     func testImageSizeAfterAddingText() {
         guard let newImage = sampleImage.imageWithText(text: "Test") else {
@@ -32,11 +32,11 @@ final class NSImageExtensionTests: XCTestCase {
         let newImage = invalidImage.imageWithText(text: "Test")
         XCTAssertTrue(invalidImage.isEqual(newImage), "Should return the original image on failure.")
     }
-
+    
     // Note: Writing tests for validating the added text, font size, and color on the image
     // would be more complex and may require image processing techniques or libraries
     // to analyze the resulting image. Such tests are beyond the scope of a basic unit test.
-
+    
     override func tearDownWithError() throws {
         sampleImage = nil
     }

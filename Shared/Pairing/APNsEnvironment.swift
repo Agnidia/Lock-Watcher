@@ -1,7 +1,7 @@
 //
 //  APNsEnvironment.swift
 //
-//  Created on 10.11.2026.
+//  Created on 11.11.2026.
 //  Copyright © 2026 Agnidia. All rights reserved.
 //
 

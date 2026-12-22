@@ -9,7 +9,8 @@ import MapKit
 import SwiftUI
 import UIKit
 
-/// Everything one alert carries, for Pro. A card appears only when its data arrived, because the Mac omits location, IP and trace when the owner turned them off.
+/// Everything one alert carries, for Pro. The Mac omits location, IP and trace when the owner turned them off,
+/// so the network card appears only with data and the location card says when there is none.
 struct AlertDetailView: View {
     let alert: ReceivedAlert
     let library: CloudPhotoLibrary
@@ -18,7 +19,7 @@ struct AlertDetailView: View {
 #if DEBUG
     @Environment(\.scrollsDetailToEnd) private var scrollsToEnd
 #endif
-    
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -273,6 +274,7 @@ private struct AlertNetworkCard: View {
     }
 }
 
+/// Looks the photo up in ``CloudPhotoLibrary`` by the alert's file name; a video only gets a note.
 private struct AlertCaptureCard: View {
     let alert: ReceivedAlert
     let library: CloudPhotoLibrary

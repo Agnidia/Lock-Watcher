@@ -11,42 +11,47 @@ import Foundation
 
 /// Defines the contract for a database manager with observable latest images.
 protocol DatabaseManagerProtocol: ObservableObject {
+    /// Appends a record, trims to the configured history length and returns the list. A record without
+    /// a still is not stored.
     func send(_ thiefDto: ThiefDto) -> DatabaseDtoList
+    /// Deletes the records that share the date of `dto` and returns the remaining list.
     func remove(_ dto: DatabaseDto) -> DatabaseDtoList
+    /// Empties the history; captured files on disk stay.
     func cleanAll()
+    /// The stored records, oldest first.
     var latestImages: [DatabaseDto] { get }
+    /// Emits the current list on subscription and each later one.
     var latestImagesPublisher: Published<[DatabaseDto]>.Publisher { get }
 }
 
+/// Keeps the incident history with EasyStash in Application Support and publishes it.
+///
+/// The records, image data included, are not encrypted. A failed save is only printed, and nothing
+/// persists when the storage cannot be created. Not thread-safe: reads, writes and publishing happen
+/// on the caller's thread.
 final class DatabaseManager: DatabaseManagerProtocol {
     // MARK: - Dependency injection
     
-    /// Holds the application settings.
     private var settings: AppSettingsProtocol
-
+    
     private let logger: LogProtocol
     
     // MARK: - Variables
     
-    /// Key used for storing and retrieving images in the storage.
     private let kImagesKey = "images"
     
-    /// Instance of the storage for saving and retrieving data.
     private var storage: Storage?
     
-    /// Observable property that stores the latest images.
     @Published private(set) var latestImages: [DatabaseDto] = .init()
     
     // MARK: - Combine
     
-    /// Publisher for `latestImages` property to allow observing its changes.
     var latestImagesPublisher: Published<[DatabaseDto]>.Publisher {
         $latestImages
     }
     
     // MARK: - initialiser
     
-    /// Initializes the database manager with app settings and configures storage options.
     init(settings: AppSettingsProtocol, logger: LogProtocol = Log(category: .database)) {
         self.settings = settings
         self.logger = logger
@@ -56,7 +61,6 @@ final class DatabaseManager: DatabaseManagerProtocol {
         
         storage = try? Storage(options: options)
         
-        // Load and store the initial set of images from the storage.
         latestImages.append(contentsOf: readImages().dtos)
     }
     
@@ -64,19 +68,16 @@ final class DatabaseManager: DatabaseManagerProtocol {
     
     /// Stores the thief incident information in the storage and updates the `latestImages`.
     func send(_ thiefDto: ThiefDto) -> DatabaseDtoList {
-        // Read the current images from the storage
         let images = readImages()
-
+        
         guard let dto = DatabaseDto(with: thiefDto) else {
             logger.error("Record has no still image; not stored in history")
             return images
         }
         
-        // Append the new data and keep only the latest specified number of incidents
         images.append(dto)
         images.dtos = images.dtos.suffix(settings.options.keepLastActionsCount)
         
-        // Save the updated data to the storage
         do {
             try storage?.save(object: images, forKey: kImagesKey)
         } catch {
@@ -84,7 +85,6 @@ final class DatabaseManager: DatabaseManagerProtocol {
             return images
         }
         
-        // Update the published images
         latestImages = images.dtos
         
         return images
@@ -93,43 +93,38 @@ final class DatabaseManager: DatabaseManagerProtocol {
     /// Removes a specific incident from the storage and updates the `latestImages`.
     func remove(_ dto: DatabaseDto) -> DatabaseDtoList {
         let images = readImages()
-
-        // Remove the specific incident based on the date
+        
         images.dtos.removeAll { $0.date == dto.date }
-
-        // Save the updated data to the storage
+        
         do {
             try storage?.save(object: images, forKey: kImagesKey)
         } catch {
             print(error)
         }
-
-        // Update the published images
+        
         latestImages = images.dtos
-
+        
         return images
     }
-
+    
     /// Removes all incidents from the storage and updates the `latestImages`.
     func cleanAll() {
         let emptyList = DatabaseDtoList(dtos: [])
-
+        
         do {
             try storage?.save(object: emptyList, forKey: kImagesKey)
         } catch {
             print(error)
         }
-
+        
         latestImages = []
     }
-
+    
     // MARK: - private
     
-    /// Fetches and returns the images from the storage.
     private func readImages() -> DatabaseDtoList {
         var images = DatabaseDtoList(dtos: .init())
         do {
-            // Try to load images from the storage
             if let imgs = try storage?.load(forKey: kImagesKey, as: DatabaseDtoList.self) {
                 images = imgs
             }
@@ -143,7 +138,7 @@ final class DatabaseManager: DatabaseManagerProtocol {
 
 #if DEBUG
     import AppKit
-
+    
     /// A mock version of `DatabaseManager` for previews, filled with the preview persons from the asset catalog.
     final class DatabaseManagerPreview: DatabaseManagerProtocol {
         init(personCount: Int = 6) {
@@ -155,19 +150,19 @@ final class DatabaseManager: DatabaseManagerProtocol {
                 return DatabaseDto(date: now.addingTimeInterval(-Double(index) * 1800), data: jpeg)
             }
         }
-
+        
         func send(_ thiefDto: ThiefDto) -> DatabaseDtoList {
             .empty
         }
-
+        
         func remove(_ dto: DatabaseDto) -> DatabaseDtoList {
             .empty
         }
-
+        
         func cleanAll() {}
-
+        
         @Published private(set) var latestImages: [DatabaseDto]
-
+        
         var latestImagesPublisher: Published<[DatabaseDto]>.Publisher {
             $latestImages
         }

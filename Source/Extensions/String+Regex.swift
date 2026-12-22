@@ -8,16 +8,8 @@
 import Foundation
 
 extension String {
-    /// Searches for all matches of a regular expression within the string.
-    ///
-    /// This method attempts to find all occurrences of the specified regular expression within the string.
-    /// Each matched string is added to the result array.
-    ///
-    /// - Parameters:
-    ///   - regex: The regular expression pattern to search for.
-    ///
-    /// - Returns: An array of `String` that represent the matches. Returns `nil` if the regular expression is invalid or no match is found.
-    ///
+    /// Returns the first capture group of every match: empty when nothing matches, `nil` when the pattern is invalid.
+    /// The pattern must have a capture group that takes part in each match; a match without one traps.
     func matches(for regex: String) -> [String]? {
         do {
             let regex = try NSRegularExpression(pattern: regex)

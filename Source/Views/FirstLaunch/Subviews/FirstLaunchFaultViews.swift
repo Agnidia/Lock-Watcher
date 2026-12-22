@@ -8,28 +8,23 @@
 import SwiftUI
 
 /// A SwiftUI view that presents a fault message and action to guide the user when there's a setup fault on first launch.
+/// Its button opens Camera privacy and sets `isHidden`, which returns ``FirstLaunchView`` to the options step.
 struct FirstLaunchFaultViews: View {
-    /// A binding that informs if this fault view should be hidden.
     @Binding var isHidden: Bool
-
-    /// The frame size for adjusting visual elements within this view.
+    
     @State var frameSize: CGSize
-
-    /// The body property that returns the content of the view.
+    
     var body: some View {
         VStack {
-            // Label showing a fault message along with an associated system image.
             Label("SetupFault", systemImage: "exclamationmark.circle")
                 .font(.system(size: frameSize.height * 0.25))
                 .padding(.horizontal)
                 .foregroundColor(DesignSystem.Colors.error)
                 .accessibilityLabel(AccessibilityLabel.FirstLaunch.fault)
-
-            // Additional text message providing more information about the fault.
+            
             Text("SetupFaultMessage")
                 .font(DesignSystem.Typography.headline)
-
-            // Button that directs the user to open their system settings.
+            
             Button("SetupOpenSettings") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
                 isHidden = true

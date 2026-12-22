@@ -22,7 +22,7 @@ enum PushBlockPhase: Equatable {
     case unpaired
     case paired(environment: APNsEnvironment, pairedAt: Date)
     case needsRepair
-
+    
     static func make(isEnabled: Bool, pairing: PushPairingState) -> PushBlockPhase {
         guard isEnabled else { return .disabled }
         return switch pairing {
@@ -33,11 +33,12 @@ enum PushBlockPhase: Equatable {
     }
 }
 
+/// Why a scanned code did not pair an iPhone.
 enum PairingCodeIssue: Equatable, Sendable {
     case notAPairingCode
     case wrongApp
     case saveFailed
-
+    
     var messageKey: String {
         switch self {
         case .notAPairingCode: "PushInvalidCode"
@@ -47,6 +48,7 @@ enum PairingCodeIssue: Equatable, Sendable {
     }
 }
 
+/// Progress of one scan in the pairing sheet.
 enum ScanPhase: Equatable {
     case idle
     case requestingAccess
@@ -56,16 +58,19 @@ enum ScanPhase: Equatable {
     case cameraUnavailable
 }
 
+/// Camera permission for the pairing scan, replaceable in tests.
 @MainActor
 protocol CameraAuthorizing {
+    /// Prompts when the permission is undetermined; true only when access is granted.
     func requestAccess() async -> Bool
 }
 
+/// Asks macOS for camera access through ``PermissionsUtils``.
 struct LiveCameraAuthorizer: CameraAuthorizing {
     func requestAccess() async -> Bool {
         await Self.request()
     }
-
+    
     /// Nonisolated so the completion, which AVFoundation calls on its own queue, is not compiled as main-actor code.
     private nonisolated static func request() async -> Bool {
         await withCheckedContinuation { continuation in
@@ -78,14 +83,14 @@ struct LiveCameraAuthorizer: CameraAuthorizing {
 final class PairingChangeObservation: @unchecked Sendable {
     private let center: NotificationCenter
     private let token: any NSObjectProtocol
-
+    
     init(center: NotificationCenter, handler: @escaping @MainActor () -> Void) {
         self.center = center
         token = center.addObserver(forName: .pushPairingDidChange, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { handler() }
         }
     }
-
+    
     deinit {
         center.removeObserver(token)
     }
@@ -99,7 +104,7 @@ final class PushPairingViewModel {
     private(set) var scanPhase: ScanPhase
     private(set) var hasOwnKey = false
     var isPairingSheetPresented = false
-
+    
     @ObservationIgnored let scanner: any QRCodeScanning
     @ObservationIgnored private let store: any APNsCredentialStoring
     @ObservationIgnored private let camera: any CameraAuthorizing
@@ -109,7 +114,7 @@ final class PushPairingViewModel {
     /// Bumped by every read start and every write; `applied` holds the newest one shown, so a slow read cannot overwrite newer state.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var applied = 0
-
+    
     init(store: any APNsCredentialStoring,
          scanner: any QRCodeScanning,
          camera: any CameraAuthorizing,
@@ -129,7 +134,7 @@ final class PushPairingViewModel {
         }
         Task { [weak self] in await self?.refresh() }
     }
-
+    
     /// Reads the Keychain off the main actor, because Security blocks the calling thread on every item lookup.
     func refresh() async {
         generation += 1
@@ -140,12 +145,12 @@ final class PushPairingViewModel {
         pairing = snapshot.pairing
         hasOwnKey = snapshot.hasOwnKey
     }
-
+    
     private func markWritten() {
         generation += 1
         applied = generation
     }
-
+    
     @concurrent
     private nonisolated static func snapshot(of store: any APNsCredentialStoring) async -> (pairing: PushPairingState, hasOwnKey: Bool) {
         let pairing: PushPairingState = switch store.pairingStatus() {
@@ -155,22 +160,22 @@ final class PushPairingViewModel {
         }
         return (pairing, store.byokCredentials() != nil)
     }
-
+    
     func startPairing() {
         scanPhase = .idle
         isPairingSheetPresented = true
     }
-
+    
     func cancelPairing() {
         isPairingSheetPresented = false
     }
-
+    
     func forget() {
         store.clearPairing()
         markWritten()
         pairing = .unpaired
     }
-
+    
     /// Runs in the sheet's `.task`, so dismissing the sheet cancels the scan and stops the camera.
     func runScan() async {
         scanPhase = .requestingAccess
@@ -196,8 +201,10 @@ final class PushPairingViewModel {
         }
         await scanner.stop()
     }
-
+    
     /// Returns nil when the code paired the device.
+    /// Trust boundary: the scanned string is untrusted. It pairs only if it parses and its topic matches
+    /// this build's; with no expected topic, nothing pairs.
     @discardableResult
     func accept(_ code: String) -> PairingCodeIssue? {
         guard let payload = try? PairingPayload.parse(code) else { return .notAPairingCode }
@@ -212,8 +219,9 @@ final class PushPairingViewModel {
         pairing = .paired(environment: device.environment, pairedAt: device.pairedAt)
         return nil
     }
-
+    
     /// Validates the key by parsing it before anything is stored.
+    /// Returns false when the key is invalid or cannot be saved.
     func saveOwnKey(keyID: String, teamID: String, topic: String, pem: String) -> Bool {
         let keyID = keyID.trimmingCharacters(in: .whitespacesAndNewlines)
         let teamID = teamID.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -230,14 +238,14 @@ final class PushPairingViewModel {
         markRepairIfTopicChanged()
         return true
     }
-
+    
     func clearOwnKey() {
         store.clearBYOK()
         markWritten()
         hasOwnKey = false
         markRepairIfTopicChanged()
     }
-
+    
     /// A pairing is bound to the topic it was scanned for; after the signing topic changes APNs rejects it, so the user must pair again.
     private func markRepairIfTopicChanged() {
         guard let device = store.pairedDevice(), let topic = expectedTopic(), device.topic != topic else { return }
@@ -247,6 +255,7 @@ final class PushPairingViewModel {
 }
 
 extension PushPairingViewModel {
+    /// DEBUG builds use an in-memory fixture instead in preview mode or when `LW_PUSH_FIXTURE` names one.
     static func live() -> PushPairingViewModel {
         #if DEBUG
             if let fixture = ProcessInfo.processInfo.environment["LW_PUSH_FIXTURE"].flatMap(PushPairingFixture.init(rawValue:)) {

@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+/// The Alerts tab. A free account sees only the newest rows, and a tap offers Pro instead of opening the detail.
 struct AlertsView: View {
     let inbox: AlertInbox
     let photos: CloudPhotoLibrary
@@ -14,7 +15,7 @@ struct AlertsView: View {
     let showPro: () -> Void
     /// Holds alerts and photos, so it is untyped.
     @Binding var path: NavigationPath
-
+    
     var body: some View {
         NavigationStack(path: $path) {
             content
@@ -27,7 +28,7 @@ struct AlertsView: View {
                 }
         }
     }
-
+    
     @ViewBuilder
     private var content: some View {
         if inbox.alerts.isEmpty {
@@ -70,7 +71,7 @@ struct AlertsView: View {
 
 struct AlertRow: View {
     let alert: ReceivedAlert
-
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(alert.body)
@@ -95,15 +96,15 @@ struct AlertRow: View {
     #Preview("Free, 3 alerts") {
         AlertsView(inbox: PreviewModels.inbox(PreviewAlerts.all()), photos: PreviewModels.photos(), isPro: false, showPro: {}, path: .constant(NavigationPath()))
     }
-
+    
     #Preview("Pro, every trigger") {
         AlertsView(inbox: PreviewModels.inbox(PreviewAlerts.all()), photos: PreviewModels.photos(), isPro: true, showPro: {}, path: .constant(NavigationPath()))
     }
-
+    
     #Preview("Empty") {
         AlertsView(inbox: PreviewModels.inbox([]), photos: PreviewModels.photos(), isPro: true, showPro: {}, path: .constant(NavigationPath()))
     }
-
+    
     #Preview("Rows") {
         List(PreviewAlerts.all()) { alert in
             AlertRow(alert: alert)

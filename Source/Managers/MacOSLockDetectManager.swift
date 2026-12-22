@@ -9,10 +9,17 @@ import Combine
 import CoreGraphics
 import Foundation
 
+/// Source of the session's lock state. It is sampled repeatedly, not only on change, so subscribers
+/// detect transitions themselves and can use each value as a clock tick.
 protocol MacOSLockDetectorProtocol {
+    /// Sends `true` while the session is locked, repeating an unchanged value on every sample.
     var isLockedPublisher: PassthroughSubject<Bool, Never> { get }
 }
 
+/// Samples the session dictionary on a repeating timer; an unreadable dictionary reads as unlocked.
+///
+/// Create it on the main thread: the timer runs on the creating thread's run loop, and subscribers
+/// are main-actor isolated. `@unchecked Sendable` because `timer` is written only in `init` and `deinit`.
 final class MacOSLockDetector: MacOSLockDetectorProtocol, @unchecked Sendable {
     let isLockedPublisher = PassthroughSubject<Bool, Never>()
     

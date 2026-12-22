@@ -10,6 +10,8 @@
 
 #import <Foundation/Foundation.h>
 
+/// Power source sent over XPC. The client decodes the raw values, so they must stay in step with it.
+/// `IGRPowerModeUnknown` is only the state before the first reading.
 typedef NS_ENUM(NSInteger, IGRPowerMode) {
     IGRPowerModeUnknown = NSIntegerMax,
     IGRPowerModeBattery = 0,

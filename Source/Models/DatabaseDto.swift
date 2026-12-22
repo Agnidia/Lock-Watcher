@@ -10,9 +10,9 @@ import Foundation
 /// Represents a data object that is suitable for database storage.
 /// This is created by transforming the `ThiefDto` into a storable format.
 ///
+/// `id` is per instance, so a reloaded record has a new identity; equality compares date, data and path.
 public final class DatabaseDto: Codable, Identifiable {
     /// Enumerates the keys used in the encoding and decoding processes.
-    ///
     enum CodingKeys: String, CodingKey {
         case date
         case data
@@ -22,13 +22,12 @@ public final class DatabaseDto: Codable, Identifiable {
     /// The date the object was created or the event was captured.
     var date: Date
     
-    /// The raw data, likely representing an image or snapshot from `ThiefDto`.
+    /// JPEG data of the still; empty when encoding failed.
     var data: Data
     
-    /// The optional path where additional data or files might be stored.
+    /// The movie of a video record, else the still; nil when no file was written.
     var path: URL?
     
-    /// Encodes the object's properties into the encoder.
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         
@@ -37,7 +36,6 @@ public final class DatabaseDto: Codable, Identifiable {
         try container.encodeIfPresent(path, forKey: .path)
     }
     
-    /// Initializes the object by decoding from the provided decoder.
     public required init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         
@@ -54,7 +52,7 @@ public final class DatabaseDto: Codable, Identifiable {
             self.path = path
         }
     #endif
-
+    
     /// Fails when the record has no still, because history rows need image data; `path` prefers the movie.
     init?(with thiefDto: ThiefDto) {
         guard let snapshot = thiefDto.snapshot else { return nil }
@@ -65,7 +63,6 @@ public final class DatabaseDto: Codable, Identifiable {
 }
 
 extension DatabaseDto: Equatable, Hashable {
-    /// Checks the equality between two `DatabaseDto` objects.
     public static func == (lhs: DatabaseDto, rhs: DatabaseDto) -> Bool {
         lhs.date == rhs.date &&
         lhs.data == rhs.data &&
@@ -77,7 +74,6 @@ extension DatabaseDto: Equatable, Hashable {
         lhs.date < rhs.date
     }
     
-    /// Generates a hash value for the object.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(date)
         hasher.combine(data)

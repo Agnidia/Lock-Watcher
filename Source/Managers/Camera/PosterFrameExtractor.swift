@@ -10,6 +10,7 @@ import AVFoundation
 
 /// Produces the still that represents a video record in history and notifications.
 protocol PosterFrameExtracting: Sendable {
+    /// `nil` when no frame can be read from the movie.
     func posterImage(from movie: URL) async -> sending NSImage?
 }
 
