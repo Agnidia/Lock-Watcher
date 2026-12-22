@@ -397,6 +397,41 @@ final class TriggerManagerTests: XCTestCase {
         manager.stop()
     }
     
+    func testDefaultFactoryPassesConfiguredDistance() {
+        var triggers = TriggerSettings()
+        triggers.locationChangeDistance = 60
+        
+        let listener = TriggerManager.defaultListener(.onGeofenceListener, MockLockDetector(), triggers) as? GeofenceListener
+        
+        XCTAssertEqual(listener?.threshold, 60)
+    }
+    
+    func testOnlyAChangedDistanceReplacesAndStartsGeofenceListener() {
+        let made = StubValue<[MockListener]>([])
+        let authorization = MockLocationAuthorizationService(status: .authorizedAlways)
+        let manager = TriggerManager(logger: LogMock(), lockDetector: MockLockDetector(), locationAuthorization: authorization) { name, _, _ in
+            let listener = MockListener()
+            if name == .onGeofenceListener {
+                made.value.append(listener)
+            }
+            return listener
+        }
+        let settings = MockAppSettings()
+        settings.triggers.isUseSnapshotOnLocationChange = true
+        manager.start(settings: settings) { _ in }
+        manager.start(settings: settings) { _ in }
+        XCTAssertEqual(made.value.count, 1)
+        
+        settings.triggers.locationChangeDistance = 60
+        manager.start(settings: settings) { _ in }
+        
+        XCTAssertEqual(made.value.count, 2)
+        XCTAssertEqual(made.value.first?.invokedStopCount, 1)
+        XCTAssertEqual(made.value.last?.invokedStartCount, 1)
+        XCTAssertEqual(made.value.last?.isRunning, true)
+        manager.stop()
+    }
+    
     func testLockedInputListenerRearmsThroughTheEventPath() async throws {
         let detector = MockLockDetector()
         let clock = StubValue(Date(timeIntervalSince1970: 1_000_000))

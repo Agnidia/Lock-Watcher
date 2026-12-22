@@ -13,7 +13,7 @@ A trigger is an event that can start a capture. Each one has a listener that con
 | Battery power | ``PowerListener`` | The Mac changes from AC to battery | Off |
 | USB mount | ``USBListener`` | A removable or external drive mounts | Off |
 | Display attach | ``DisplayListener`` | A new display appears while locked | Off |
-| Location change | ``GeofenceListener`` | The Mac moves 500 m or more while locked | Off |
+| Location change | ``GeofenceListener`` | The Mac moves the set distance (1–200 m) while locked | Off |
 | Locked input | ``LockedInputListener`` | A key press or mouse click while locked | Off |
 | Wrong password | ``WrongPasswordListener`` | The system log shows a failed login; direct build only | Off |
 
@@ -43,7 +43,15 @@ The listener records the online displays when the lock starts and compares them 
 
 ### Location change
 
-``GeofenceRule`` sets the limits. The baseline is the last usable position before the lock. The app subtracts the worse accuracy of the two positions from the distance, so Wi-Fi jitter alone does not reach the 500 m threshold. It ignores a position that is less accurate than 1000 m or older than 120 seconds.
+The owner sets the distance in Settings, from 1 to 200 m. The default is 25 m. Short distances can detect a move to another room, but position jitter on Wi-Fi can also cause false captures.
+
+``GeofenceRule`` sets the other limits:
+
+- The baseline is the average of the positions from the last 60 seconds before the lock. More accurate positions have more weight.
+- Two positions in a row must be at the set distance or farther. One position alone does not start a capture.
+- The app ignores a position that is less accurate than 100 m or older than 120 seconds. Where macOS reports only such positions, the trigger stays silent.
+
+The listener uses standard location updates, because significant-change monitoring ignores a distance setting.
 
 This trigger needs location access. If the owner removes the access, ``TriggerManager`` turns the setting off.
 

@@ -1,0 +1,5 @@
+Lock-Watcher v2.0.1 lets you choose how far your Mac must move to trigger a capture:
+
+- New: set the distance of the location-change trigger, from 1 to 200 m (default 25 m, was a fixed 500 m)
+- An info button explains what each distance range detects
+- Two location readings must confirm a move, which reduces false captures

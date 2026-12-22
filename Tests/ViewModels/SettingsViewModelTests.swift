@@ -166,6 +166,15 @@ final class SettingsViewModelTests: XCTestCase {
         XCTAssertFalse(sut.isUseSnapshotOnLockedInput.wrappedValue)
     }
     
+    func testLocationChangeDistanceBindingReadsWritesAndClamps() {
+        XCTAssertEqual(sut.locationChangeDistance.wrappedValue, 25)
+        
+        for (written, stored) in [(60, 60), (201, 200), (0, 1)] {
+            sut.locationChangeDistance.wrappedValue = written
+            XCTAssertEqual(mockSettings.triggers.locationChangeDistance, stored)
+        }
+    }
+    
     func testLockedInputDelayBindingReadsWritesAndClamps() {
         XCTAssertEqual(sut.lockedInputDelay.wrappedValue, 10)
         

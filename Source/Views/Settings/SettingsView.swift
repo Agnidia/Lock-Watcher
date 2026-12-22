@@ -127,11 +127,15 @@ struct SettingsView: View {
                 .onChange(of: viewModel.isUseSnapshotOnDisplayAttach.wrappedValue) { _, _ in
                     viewModel.restartWatching()
                 }
-            UseSnapshotOnLocationChangeView(isUseSnapshotOnLocationChange: viewModel.isUseSnapshotOnLocationChange)
+            UseSnapshotOnLocationChangeView(isUseSnapshotOnLocationChange: viewModel.isUseSnapshotOnLocationChange,
+                                            locationChangeDistance: viewModel.locationChangeDistance)
             UseSnapshotOnLockedInputView(isUseSnapshotOnLockedInput: viewModel.isUseSnapshotOnLockedInput,
                                          lockedInputDelay: viewModel.lockedInputDelay)
         }
-        // The locked-input view is two rows, so its watchers sit on the section, once.
+        // The location-change and locked-input views are two rows each, so their watchers sit on the section, once.
+        .onChange(of: viewModel.locationChangeDistance.wrappedValue) { _, _ in
+            viewModel.restartWatching()
+        }
         .onChange(of: viewModel.isUseSnapshotOnLockedInput.wrappedValue) { _, _ in
             viewModel.restartWatching()
         }

@@ -51,8 +51,8 @@ final class TriggerManager: TriggerManagerProtocol {
     
     private var listenerTasks: [ListenerName: Task<Void, Never>] = [:]
     
-    /// The delay the current locked-input listener was built with.
-    private var lockedInputDelayInUse: Int?
+    /// The setting value each current listener was built with, for the listeners that take one.
+    private var tuningInUse: [ListenerName: Int] = [:]
     
     private var currentTriggers: TriggerSettings {
         settings?.triggers ?? TriggerSettings()
@@ -87,14 +87,14 @@ final class TriggerManager: TriggerManagerProtocol {
         case .onUSBConnectionListener: USBListener()
         case .onLoginListener: LoginListener(lockDetector: lockDetector)
         case .onDisplayListener: DisplayListener(lockDetector: lockDetector)
-        case .onGeofenceListener: GeofenceListener(lockDetector: lockDetector)
+        case .onGeofenceListener: GeofenceListener(lockDetector: lockDetector, threshold: CLLocationDistance(triggers.locationChangeDistance))
         case .onLockedInputListener: LockedInputListener(lockDetector: lockDetector, grace: TimeInterval(triggers.lockedInputDelay))
         }
     }
     
     // MARK: - public
     
-    /// Also rebuilds the locked-input listener when its delay changed. The geofence is not started here:
+    /// Also rebuilds a listener whose tuning value changed. The geofence is not started here:
     /// the authorization refresh reconciles it.
     func start(settings: AppSettingsProtocol?, triggerBlock: @escaping MainActorTriggerClosure = { _ in }) {
         logger.debug("Starting all triggers")
@@ -103,9 +103,10 @@ final class TriggerManager: TriggerManagerProtocol {
         self.triggerBlock = triggerBlock
         isWatching = true
         
-        locationAuthorization.refreshAuthorization()
+        // Must come first: the refresh starts the geofence synchronously, so a later rebuild would leave it stopped.
+        applyChangedTuning()
         
-        applyLockedInputDelay()
+        locationAuthorization.refreshAuthorization()
         
         startListener(.onWakeUpListener, enabled: settings?.triggers.isUseSnapshotOnWakeUp == true)
         startListener(.onWrongPassword, enabled: settings?.triggers.isUseSnapshotOnWrongPassword == true)
@@ -196,19 +197,26 @@ final class TriggerManager: TriggerManagerProtocol {
     
     private func buildListener(_ name: ListenerName) -> BaseListenerProtocol? {
         let triggers = currentTriggers
-        if name == .onLockedInputListener {
-            lockedInputDelayInUse = triggers.lockedInputDelay
-        }
+        tuningInUse[name] = Self.tuning(of: name, in: triggers)
         return makeListener(name, lockDetector, triggers)
     }
     
-    /// The delay is fixed per listener instance, so a changed value replaces the listener; `startListener` then starts it if enabled.
-    private func applyLockedInputDelay() {
-        guard let inUse = lockedInputDelayInUse, inUse != currentTriggers.lockedInputDelay else { return }
-        
-        listenerTasks.removeValue(forKey: .onLockedInputListener)?.cancel()
-        listeners[.onLockedInputListener]?.stop()
-        listeners[.onLockedInputListener] = buildListener(.onLockedInputListener)
+    private static func tuning(of name: ListenerName, in triggers: TriggerSettings) -> Int? {
+        switch name {
+        case .onLockedInputListener: triggers.lockedInputDelay
+        case .onGeofenceListener: triggers.locationChangeDistance
+        default: nil
+        }
+    }
+    
+    /// The value is fixed per listener instance, so a changed one replaces the listener; `startListener` then starts it if enabled.
+    private func applyChangedTuning() {
+        let triggers = currentTriggers
+        for (name, inUse) in tuningInUse where inUse != Self.tuning(of: name, in: triggers) {
+            listenerTasks.removeValue(forKey: name)?.cancel()
+            listeners[name]?.stop()
+            listeners[name] = buildListener(name)
+        }
     }
 }
 

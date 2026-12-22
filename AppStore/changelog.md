@@ -1,5 +1,16 @@
 # Lock-Watcher — Changelog
 
+## v2.0.1 (Build 2001)
+
+### New
+- Distance setting for the location change while locked trigger, from 1 to 200 m, with an info button that explains the ranges
+
+### Changed
+- The default distance is 25 m instead of a fixed 500 m, also for existing users
+- The trigger uses standard location updates, and two readings must confirm the move
+
+---
+
 ## v2.0.0 (Build 1704)
 
 ### New

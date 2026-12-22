@@ -267,6 +267,8 @@ enum AccessibilityID {
         static let usbToggle = "settings.usbToggle"
         static let displayAttachToggle = "settings.displayAttachToggle"
         static let locationChangeToggle = "settings.locationChangeToggle"
+        static let locationChangeDistanceStepper = "settings.locationChangeDistanceStepper"
+        static let locationChangeDistanceInfoButton = "settings.locationChangeDistanceInfoButton"
         static let lockedInputToggle = "settings.lockedInputToggle"
         static let lockedInputDelayStepper = "settings.lockedInputDelayStepper"
         
@@ -379,6 +381,9 @@ enum AccessibilityLabel {
         static let snapshotOnUSB = NSLocalizedString("AccessibilitySnapshotUSB", comment: "Take snapshot when USB device is connected")
         static let snapshotOnDisplayAttach = NSLocalizedString("AccessibilitySnapshotDisplayAttach", comment: "Take snapshot when a display is attached while locked")
         static let snapshotOnLocationChange = NSLocalizedString("AccessibilitySnapshotLocationChange", comment: "Take snapshot when the Mac moves while locked")
+        static let locationChangeDistance = NSLocalizedString("AccessibilityLocationChangeDistance", comment: "Distance before the location-change snapshot")
+        static let locationChangeDistanceInfo = NSLocalizedString("AccessibilityLocationChangeDistanceInfo", comment: "Explain the distance ranges")
+        
         static func snapshotOnLockedInput(_ delay: Int) -> String {
             PluralLocalization.string("AccessibilitySnapshotLockedInput %d", count: delay)
         }
