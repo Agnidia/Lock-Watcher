@@ -1,5 +1,16 @@
 # Lock-Watcher — Changelog
 
+## v2.0.1 (Build 2001)
+
+### New
+- Distance setting for the location change while locked trigger, from 1 to 200 m, with an info button that explains the ranges
+
+### Changed
+- The default distance is 25 m instead of a fixed 500 m, also for existing users
+- The trigger uses standard location updates, and two readings must confirm the move
+
+---
+
 ## v2.0.0 (Build 1704)
 
 ### New
@@ -9,7 +20,6 @@
 - Redesigned Settings window with a sidebar, a Push page and an About page
 
 ### Changed
-- Location change while locked trigger: the distance is now a setting from 1 to 200 m (default 25 m) instead of a fixed 500 m, and two readings must confirm the move
 - Minimum macOS is now 15.0
 
 ---
