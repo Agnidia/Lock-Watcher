@@ -9,31 +9,29 @@ import Combine
 import CoreLocation
 import Foundation
 
-/// A source of significant location changes and authorization updates.
+/// A source of location fixes and authorization updates.
 @MainActor
 protocol LocationMonitoring: AnyObject {
     /// Read live from Core Location.
     var authorizationStatus: CLAuthorizationStatus { get }
-    /// Whether this Mac supports significant-change monitoring.
-    var isSignificantChangeAvailable: Bool { get }
     /// Receives the newest location of each update.
     var onFix: ((CLLocation) -> Void)? { get set }
     /// Receives the status each time Core Location reports an authorization change.
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)? { get set }
     
     /// Begins delivering fixes through `onFix`.
-    func startSignificantChanges()
-    /// Ends the delivery begun by `startSignificantChanges()`.
-    func stopSignificantChanges()
+    func startUpdates()
+    /// Ends the delivery begun by `startUpdates()`.
+    func stopUpdates()
     
-    /// Asks for one fresh fix; the result arrives through `onFix`.
+    /// Asks for a new fix while updates run; the result arrives through `onFix` and can be a cached one.
     func requestFix()
 }
 
 /// `LocationMonitoring` over a private `CLLocationManager`, so the geofence never shares the
 /// snapshot location manager's delegate or monitoring state.
 @MainActor
-final class SignificantLocationMonitor: NSObject, LocationMonitoring {
+final class StandardLocationMonitor: NSObject, LocationMonitoring {
     private let manager = CLLocationManager()
     private let logger: LogProtocol
     
@@ -44,38 +42,40 @@ final class SignificantLocationMonitor: NSObject, LocationMonitoring {
         self.logger = logger
         super.init()
         manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        // A filter measures from the last delivered fix, not from the baseline, so it could hide a move.
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.pausesLocationUpdatesAutomatically = false
     }
     
     var authorizationStatus: CLAuthorizationStatus {
         manager.authorizationStatus
     }
     
-    var isSignificantChangeAvailable: Bool {
-        CLLocationManager.significantLocationChangeMonitoringAvailable()
+    func startUpdates() {
+        manager.startUpdatingLocation()
     }
     
-    func startSignificantChanges() {
-        manager.startMonitoringSignificantLocationChanges()
+    func stopUpdates() {
+        manager.stopUpdatingLocation()
     }
     
-    func stopSignificantChanges() {
-        manager.stopMonitoringSignificantLocationChanges()
-    }
-    
+    /// Restarts the updates, because `requestLocation()` cannot run together with `startUpdatingLocation()`.
     func requestFix() {
-        manager.requestLocation()
+        manager.stopUpdatingLocation()
+        manager.startUpdatingLocation()
     }
 }
 
-extension SignificantLocationMonitor: @MainActor CLLocationManagerDelegate {
+extension StandardLocationMonitor: @MainActor CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let fix = locations.last else { return }
         onFix?(fix)
     }
     
-    /// Required by `requestLocation()`; only the error code is logged.
+    /// Only the error code is logged.
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        logger.error("Geofence location request failed: code \((error as NSError).code)")
+        logger.error("Geofence location update failed: code \((error as NSError).code)")
     }
     
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -85,32 +85,55 @@ extension SignificantLocationMonitor: @MainActor CLLocationManagerDelegate {
 
 /// Fix quality and distance rules for the geofence trigger.
 enum GeofenceRule {
-    /// Metres the Mac must move, after the accuracy margin, to count as moved.
-    static let threshold: CLLocationDistance = 500
-    /// Coarsest accepted accuracy radius, in metres.
-    static let maxHorizontalAccuracy: CLLocationAccuracy = 1000
+    /// Coarsest accepted accuracy radius, in meters. Independent of the threshold, because a limit as low
+    /// as a short threshold would reject most Wi-Fi fixes and silence the trigger.
+    static let maxHorizontalAccuracy: CLLocationAccuracy = 100
     
     /// Keeps a cached fix from an earlier day from becoming the baseline.
     static let maxFixAge: TimeInterval = 120
     
+    /// Seconds before the lock whose fixes are averaged into the baseline.
+    static let baselineWindow: TimeInterval = 60
+    
     /// Rejects an invalid or too coarse accuracy, and a timestamp too far from `now` in either direction.
     static func isUsable(_ fix: CLLocation, now: Date) -> Bool {
-        fix.horizontalAccuracy >= 0
+        fix.horizontalAccuracy >= .zero
             && fix.horizontalAccuracy <= maxHorizontalAccuracy
             && abs(fix.timestamp.timeIntervalSince(now)) <= maxFixAge
     }
     
-    /// Subtracts the worse accuracy so Wi-Fi positioning jitter cannot reach the threshold.
-    static func hasMoved(from baseline: CLLocation, to fix: CLLocation) -> Bool {
-        let margin = max(baseline.horizontalAccuracy, fix.horizontalAccuracy)
-        return fix.distance(from: baseline) - margin >= threshold
+    /// Compares the raw distance: accuracy is not subtracted, so a short threshold can pass on jitter alone.
+    static func hasMoved(from baseline: CLLocation, to fix: CLLocation, threshold: CLLocationDistance) -> Bool {
+        fix.distance(from: baseline) >= threshold
+    }
+    
+    /// Averages the fixes of the last `baselineWindow` seconds, weighted by accuracy; falls back to the
+    /// newest fix when the window is empty.
+    /// - Parameter fixes: Usable fixes, oldest first.
+    static func baseline(from fixes: [CLLocation], now: Date) -> CLLocation? {
+        guard let newest = fixes.last else { return nil }
+        let recent = fixes.filter { now.timeIntervalSince($0.timestamp) <= baselineWindow }
+        guard recent.count > 1 else { return newest }
+        
+        var latitude = 0.0
+        var longitudeOffset = 0.0
+        var totalWeight = 0.0
+        for fix in recent {
+            let weight = 1 / pow(max(fix.horizontalAccuracy, 1), 2)
+            latitude += fix.coordinate.latitude * weight
+            // Offsets from one fix keep the average correct across the 180° meridian.
+            longitudeOffset += (fix.coordinate.longitude - newest.coordinate.longitude).remainder(dividingBy: 360) * weight
+            totalWeight += weight
+        }
+        let longitude = (newest.coordinate.longitude + longitudeOffset / totalWeight).remainder(dividingBy: 360)
+        return CLLocation(latitude: latitude / totalWeight, longitude: longitude)
     }
 }
 
-/// Emits `.locationChanged` once per lock period when a fix received while locked is at least
-/// `GeofenceRule.threshold` from the last fix received while unlocked.
+/// Emits `.locationChanged` once per lock period when two fixes in a row, received while locked, are at
+/// least `threshold` from the position before the lock.
 ///
-/// `isRunning` is `true` only while significant-change monitoring is active: without location
+/// `isRunning` is `true` only while location updates are active: without location
 /// authorization the stream stays open and monitoring starts when authorization arrives.
 final class GeofenceListener: BaseListenerProtocol {
     // MARK: - Dependency injection
@@ -119,6 +142,8 @@ final class GeofenceListener: BaseListenerProtocol {
     private let lockDetector: MacOSLockDetectorProtocol
     private let monitor: LocationMonitoring
     private let now: @MainActor () -> Date
+    /// Meters from the baseline that count as moved.
+    let threshold: CLLocationDistance
     
     // MARK: - Variables
     
@@ -126,8 +151,13 @@ final class GeofenceListener: BaseListenerProtocol {
     
     private var continuation: AsyncStream<ListenerEvent>.Continuation?
     private var cancellables: Set<AnyCancellable> = .init()
-    private var gate = LockGraceGate(grace: 0)
+    private var gate = LockGraceGate(grace: .zero)
+    /// Usable fixes received while unlocked, oldest first.
+    private var unlockedFixes: [CLLocation] = []
+    /// Set when the lock begins; `nil` while unlocked.
     private var baseline: CLLocation?
+    /// First locked fix past the threshold, waiting for a later fix to confirm it.
+    private var candidate: CLLocation?
     
     /// Lets a late `onTermination` from a replaced stream skip the newer stream's state.
     private var generation = 0
@@ -136,13 +166,15 @@ final class GeofenceListener: BaseListenerProtocol {
     
     init(logger: LogProtocol = Log(category: .geofenceListener),
          lockDetector: MacOSLockDetectorProtocol,
-         monitor: LocationMonitoring = SignificantLocationMonitor(),
-         now: @escaping @MainActor () -> Date = Date.init)
+         monitor: LocationMonitoring = StandardLocationMonitor(),
+         now: @escaping @MainActor () -> Date = Date.init,
+         threshold: CLLocationDistance)
     {
         self.logger = logger
         self.lockDetector = lockDetector
         self.monitor = monitor
         self.now = now
+        self.threshold = threshold
     }
     
     // MARK: - Public Methods
@@ -200,50 +232,58 @@ final class GeofenceListener: BaseListenerProtocol {
     
     private func reset() {
         if isRunning {
-            monitor.stopSignificantChanges()
+            monitor.stopUpdates()
         }
         isRunning = false
         monitor.onFix = nil
         monitor.onAuthorizationChange = nil
         cancellables.removeAll()
-        gate = LockGraceGate(grace: 0)
+        gate = LockGraceGate(grace: .zero)
+        clearPositions()
+    }
+    
+    private func clearPositions() {
+        unlockedFixes.removeAll()
         baseline = nil
+        candidate = nil
     }
     
     /// `.authorizedAlways` is the only granted state on macOS; `.authorizedWhenInUse` is unavailable there.
     private func applyAuthorization(_ status: CLAuthorizationStatus) {
         guard continuation != nil else { return }
         
-        guard status == .authorizedAlways, monitor.isSignificantChangeAvailable else {
+        guard status == .authorizedAlways else {
             if isRunning {
-                monitor.stopSignificantChanges()
+                monitor.stopUpdates()
                 isRunning = false
             }
-            logger.info("Geofence monitoring off: \(Self.reason(for: status, available: monitor.isSignificantChangeAvailable))")
+            logger.info("Geofence monitoring off: \(Self.reason(for: status))")
             return
         }
         
         guard !isRunning else { return }
-        monitor.startSignificantChanges()
+        monitor.startUpdates()
         isRunning = true
         logger.info("Geofence monitoring on")
-        
-        if gate.lockState == .unlocked {
-            monitor.requestFix()
-        }
     }
     
     private func handleTick(isLocked: Bool) {
-        guard gate.tick(isLocked: isLocked, now: now()) == .didUnlock else { return }
-        
-        // A failed post-unlock fix must leave no baseline from an earlier place.
-        baseline = nil
-        if isRunning {
-            monitor.requestFix()
+        let date = now()
+        switch gate.tick(isLocked: isLocked, now: date) {
+        case .didLock:
+            baseline = GeofenceRule.baseline(from: unlockedFixes, now: date)
+        case .didUnlock:
+            // A failed post-unlock fix must leave no baseline from an earlier place.
+            clearPositions()
+            if isRunning {
+                monitor.requestFix()
+            }
+        case .none, .fire:
+            return
         }
     }
     
-    /// While unlocked a usable fix replaces the baseline. While locked it is only compared, so the
+    /// While unlocked a usable fix feeds the next baseline. While locked it is only compared, so the
     /// baseline cannot drift along with a moving Mac.
     private func handleFix(_ fix: CLLocation) {
         guard isRunning, GeofenceRule.isUsable(fix, now: now()) else { return }
@@ -252,23 +292,38 @@ final class GeofenceListener: BaseListenerProtocol {
         case .unknown:
             return
         case .unlocked:
-            baseline = fix
+            unlockedFixes.removeAll { fix.timestamp.timeIntervalSince($0.timestamp) > GeofenceRule.baselineWindow }
+            unlockedFixes.append(fix)
         case .locked:
-            guard let baseline, GeofenceRule.hasMoved(from: baseline, to: fix), gate.fireNow() else { return }
-            logger.info("Location changed while locked")
-            continuation?.yield((.onGeofenceListener, .locationChanged))
+            compare(fix)
         }
     }
     
-    private static func reason(for status: CLAuthorizationStatus, available: Bool) -> String {
-        guard available else { return "significant-change monitoring unavailable" }
-        
+    /// Fires only when a later fix confirms the first one past the threshold, because one outlier is common.
+    private func compare(_ fix: CLLocation) {
+        guard let baseline else { return }
+        guard GeofenceRule.hasMoved(from: baseline, to: fix, threshold: threshold) else {
+            candidate = nil
+            return
+        }
+        guard let candidate else {
+            candidate = fix
+            monitor.requestFix()
+            return
+        }
+        // The restarted updates can deliver the candidate again from the cache.
+        guard fix.timestamp > candidate.timestamp, gate.fireNow() else { return }
+        logger.info("Location changed while locked")
+        continuation?.yield((.onGeofenceListener, .locationChanged))
+    }
+    
+    private static func reason(for status: CLAuthorizationStatus) -> String {
         switch status {
-        case .notDetermined: return "authorization not determined"
-        case .restricted: return "authorization restricted"
-        case .denied: return "authorization denied"
-        case .authorizedAlways: return "authorized"
-        @unknown default: return "authorization status \(status.rawValue)"
+        case .notDetermined: "authorization not determined"
+        case .restricted: "authorization restricted"
+        case .denied: "authorization denied"
+        case .authorizedAlways: "authorized"
+        @unknown default: "authorization status \(status.rawValue)"
         }
     }
 }

@@ -9,6 +9,7 @@
 - Redesigned Settings window with a sidebar, a Push page and an About page
 
 ### Changed
+- Location change while locked trigger: the distance is now a setting from 1 to 200 m (default 25 m) instead of a fixed 500 m, and two readings must confirm the move
 - Minimum macOS is now 15.0
 
 ---

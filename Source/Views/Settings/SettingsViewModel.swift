@@ -150,6 +150,14 @@ final class SettingsViewModel: DomainViewConstantProtocol {
         })
     }
     
+    var locationChangeDistance: Binding<Int> {
+        Binding<Int>(get: {
+            self.settings.triggers.locationChangeDistance
+        }, set: {
+            self.settings.triggers.locationChangeDistance = TriggerSettings.clampedLocationChangeDistance($0)
+        })
+    }
+    
     var isUseSnapshotOnLockedInput: Binding<Bool> {
         Binding<Bool>(get: {
             self.settings.triggers.isUseSnapshotOnLockedInput

@@ -543,6 +543,42 @@
         }
       }
     },
+    "AccessibilityLocationChangeDistance" : {
+      "comment" : "Distance before the location-change snapshot",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance before the location-change snapshot"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відстань, після якої робиться знімок при переміщенні"
+          }
+        }
+      }
+    },
+    "AccessibilityLocationChangeDistanceInfo" : {
+      "comment" : "Button that opens the distance range explanation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About the distance ranges"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Про діапазони відстані"
+          }
+        }
+      }
+    },
     "AccessibilityLockedInputDelay" : {
       "comment" : "Delay before the locked-input snapshot",
       "extractionState" : "manual",
@@ -1955,6 +1991,204 @@
         }
       }
     },
+    "LocationChangeDistance" : {
+      "comment" : "Title of the distance row under the location-change toggle",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance before the snapshot"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Відстань до знімка"
+          }
+        }
+      }
+    },
+    "LocationChangeDistanceValue %d" : {
+      "comment" : "Stepper value; %d is the distance in meters",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d m"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d м"
+          }
+        }
+      }
+    },
+    "LocationDistanceInfoTitle" : {
+      "comment" : "Title of the distance range explanation",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which distance to choose"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Яку відстань вибрати"
+          }
+        }
+      }
+    },
+    "LocationDistanceRange1" : {
+      "comment" : "Distance range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1–10 m"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1–10 м"
+          }
+        }
+      }
+    },
+    "LocationDistanceRange1Info" : {
+      "comment" : "Explains the 1–10 m range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Very sensitive. Normal jitter in location readings often causes false positives, even when the Mac has not moved."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дуже чутливо. Звичайні коливання геопозиції часто спричиняють хибні спрацювання, навіть коли Mac не рухався."
+          }
+        }
+      }
+    },
+    "LocationDistanceRange2" : {
+      "comment" : "Distance range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "11–49 m"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "11–49 м"
+          }
+        }
+      }
+    },
+    "LocationDistanceRange2Info" : {
+      "comment" : "Explains the 11–49 m range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another room (default: 25 m). Detection is not guaranteed, and false positives are likely, mostly where few Wi-Fi networks are near."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інша кімната (типово: 25 м). Виявлення не гарантоване, а хибні спрацювання ймовірні, переважно там, де поруч мало мереж Wi-Fi."
+          }
+        }
+      }
+    },
+    "LocationDistanceRange3" : {
+      "comment" : "Distance range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50–99 m"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50–99 м"
+          }
+        }
+      }
+    },
+    "LocationDistanceRange3Info" : {
+      "comment" : "Explains the 50–99 m range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another part of a large building, or the building next door. Occasional false positives."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інша частина великої будівлі або сусідня будівля. Поодинокі хибні спрацювання."
+          }
+        }
+      }
+    },
+    "LocationDistanceRange4" : {
+      "comment" : "Distance range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100–200 m"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100–200 м"
+          }
+        }
+      }
+    },
+    "LocationDistanceRange4Info" : {
+      "comment" : "Explains the 100–200 m range",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac left the building. Fewest false positives."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac винесли з будівлі. Найменше хибних спрацювань."
+          }
+        }
+      }
+    },
     "Logout" : {
       "comment" : "Description was not specified",
       "localizations" : {
@@ -2951,13 +3185,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Takes one snapshot when the Mac moves 500 m or more while locked, also when you carry it locked to a new place. Needs location access."
+            "value" : "Takes one snapshot when the Mac moves the set distance or more while locked, also when you carry it locked to a new place. Needs location access."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Робить один знімок, коли Mac переміщується на 500 м або більше під час блокування, також коли ви переносите заблокований Mac в інше місце. Потрібен доступ до геопозиції."
+            "value" : "Робить один знімок, коли Mac переміщується на задану відстань або далі під час блокування, також коли ви переносите заблокований Mac в інше місце. Потрібен доступ до геопозиції."
           }
         }
       }

@@ -12,7 +12,6 @@ import Foundation
 @MainActor
 final class MockLocationMonitor: LocationMonitoring {
     var authorizationStatus: CLAuthorizationStatus = .authorizedAlways
-    var isSignificantChangeAvailable = true
     var onFix: ((CLLocation) -> Void)?
     var onAuthorizationChange: ((CLAuthorizationStatus) -> Void)?
     
@@ -20,11 +19,11 @@ final class MockLocationMonitor: LocationMonitoring {
     private(set) var stopCount = 0
     private(set) var requestFixCount = 0
     
-    func startSignificantChanges() {
+    func startUpdates() {
         startCount += 1
     }
     
-    func stopSignificantChanges() {
+    func stopUpdates() {
         stopCount += 1
     }
     

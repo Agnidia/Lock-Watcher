@@ -182,6 +182,9 @@ struct TriggerSettings: Codable, Equatable {
     /// Capture a snapshot when the Mac moves while the session is locked.
     var isUseSnapshotOnLocationChange: Bool = false
     
+    /// Meters the Mac must move while locked before the snapshot; valid only inside `locationChangeDistanceRange`.
+    var locationChangeDistance: Int = 25
+    
     /// Capture a snapshot on keyboard or mouse input while the session is locked.
     var isUseSnapshotOnLockedInput: Bool = false
     
@@ -190,8 +193,18 @@ struct TriggerSettings: Codable, Equatable {
     
     static let lockedInputDelayRange = 0 ... 10
     
+    static let locationChangeDistanceRange = 1 ... 200
+    
     static func clampedLockedInputDelay(_ seconds: Int) -> Int {
-        min(max(seconds, lockedInputDelayRange.lowerBound), lockedInputDelayRange.upperBound)
+        clamped(seconds, to: lockedInputDelayRange)
+    }
+    
+    static func clampedLocationChangeDistance(_ meters: Int) -> Int {
+        clamped(meters, to: locationChangeDistanceRange)
+    }
+    
+    private static func clamped(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(max(value, range.lowerBound), range.upperBound)
     }
 }
 
@@ -207,6 +220,7 @@ extension TriggerSettings {
         isUseSnapshotOnUSBMount = (try? container.decodeIfPresent(Bool.self, forKey: .isUseSnapshotOnUSBMount)) ?? defaults.isUseSnapshotOnUSBMount
         isUseSnapshotOnDisplayAttach = (try? container.decodeIfPresent(Bool.self, forKey: .isUseSnapshotOnDisplayAttach)) ?? defaults.isUseSnapshotOnDisplayAttach
         isUseSnapshotOnLocationChange = (try? container.decodeIfPresent(Bool.self, forKey: .isUseSnapshotOnLocationChange)) ?? defaults.isUseSnapshotOnLocationChange
+        locationChangeDistance = Self.clampedLocationChangeDistance((try? container.decodeIfPresent(Int.self, forKey: .locationChangeDistance)) ?? defaults.locationChangeDistance)
         isUseSnapshotOnLockedInput = (try? container.decodeIfPresent(Bool.self, forKey: .isUseSnapshotOnLockedInput)) ?? defaults.isUseSnapshotOnLockedInput
         lockedInputDelay = Self.clampedLockedInputDelay((try? container.decodeIfPresent(Int.self, forKey: .lockedInputDelay)) ?? defaults.lockedInputDelay)
     }

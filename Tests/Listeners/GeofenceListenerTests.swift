@@ -25,7 +25,7 @@ final class GeofenceListenerTests: XCTestCase {
         self.clock = clock
         detector = MockLockDetector()
         monitor = MockLocationMonitor()
-        sut = GeofenceListener(logger: LogMock(), lockDetector: detector, monitor: monitor, now: { clock.value })
+        sut = GeofenceListener(logger: LogMock(), lockDetector: detector, monitor: monitor, now: { clock.value }, threshold: 100)
     }
     
     override func tearDown() async throws {
@@ -55,24 +55,73 @@ final class GeofenceListenerTests: XCTestCase {
     
     // MARK: - Movement
     
-    func testFix600mAwayWhileLockedYieldsOnce() async {
-        let stream = sut.start()
-        tick(false)
-        monitor.emit(fix(north: 0))
-        tick(true)
-        monitor.emit(fix(north: 600))
-        monitor.emit(fix(north: 1200))
-        
-        let triggers = await finish(stream)
-        XCTAssertEqual(triggers, [.locationChanged])
+    /// Emits one fix per element, one second apart, so each has a later timestamp.
+    private func emit(north distances: CLLocationDistance...) {
+        for meters in distances {
+            clock.value = clock.value.addingTimeInterval(1)
+            monitor.emit(fix(north: meters))
+        }
     }
     
-    func testFix400mAwayWhileLockedYieldsNothing() async {
+    private func triggers(movingTo distances: [CLLocationDistance], threshold: CLLocationDistance) async -> [TriggerType] {
+        let clock = clock!
+        sut = GeofenceListener(logger: LogMock(), lockDetector: detector, monitor: monitor, now: { clock.value }, threshold: threshold)
         let stream = sut.start()
         tick(false)
         monitor.emit(fix(north: 0))
         tick(true)
-        monitor.emit(fix(north: 400))
+        for meters in distances {
+            emit(north: meters)
+        }
+        return await finish(stream)
+    }
+    
+    func testConfirmedMoveYieldsOnce() async {
+        let result = await triggers(movingTo: [120, 120, 240, 240], threshold: 100)
+        XCTAssertEqual(result, [.locationChanged])
+    }
+    
+    func testMoveBelowThresholdYieldsNothing() async {
+        let result = await triggers(movingTo: [90, 90], threshold: 100)
+        XCTAssertEqual(result, [])
+    }
+    
+    func testSameMoveFiresForAShorterThreshold() async {
+        let result = await triggers(movingTo: [30, 30], threshold: 25)
+        XCTAssertEqual(result, [.locationChanged])
+    }
+    
+    func testSingleOutlierYieldsNothing() async {
+        let result = await triggers(movingTo: [120, 0, 120, 0], threshold: 100)
+        XCTAssertEqual(result, [])
+    }
+    
+    func testCandidateRequestsAFixAndIgnoresItsOwnRepeat() async {
+        let stream = sut.start()
+        tick(false)
+        monitor.emit(fix(north: 0))
+        tick(true)
+        let requestsBefore = monitor.requestFixCount
+        
+        let outlier = fix(north: 120)
+        monitor.emit(outlier)
+        monitor.emit(outlier)
+        
+        XCTAssertEqual(monitor.requestFixCount, requestsBefore + 1)
+        let triggers = await finish(stream)
+        XCTAssertEqual(triggers, [])
+    }
+    
+    func testUnlockClearsTheCandidate() async {
+        let stream = sut.start()
+        tick(false)
+        monitor.emit(fix(north: 0))
+        tick(true)
+        emit(north: 120)
+        tick(false)
+        monitor.emit(fix(north: 0))
+        tick(true)
+        emit(north: 120)
         
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
@@ -82,9 +131,10 @@ final class GeofenceListenerTests: XCTestCase {
         let stream = sut.start()
         tick(false)
         monitor.emit(fix(north: 0))
+        clock.value = clock.value.addingTimeInterval(GeofenceRule.baselineWindow + 1)
         monitor.emit(fix(north: 600))
         tick(true)
-        monitor.emit(fix(north: 650))
+        emit(north: 650, 650)
         
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
@@ -95,7 +145,7 @@ final class GeofenceListenerTests: XCTestCase {
         monitor.emit(fix(north: 0))
         tick(false)
         tick(true)
-        monitor.emit(fix(north: 600))
+        emit(north: 600, 600)
         
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
@@ -105,7 +155,7 @@ final class GeofenceListenerTests: XCTestCase {
         let stream = sut.start()
         tick(true)
         monitor.emit(fix(north: 0))
-        monitor.emit(fix(north: 600))
+        emit(north: 600, 600)
         
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
@@ -116,7 +166,7 @@ final class GeofenceListenerTests: XCTestCase {
         tick(false)
         monitor.emit(fix(north: 0, age: 86_400))
         tick(true)
-        monitor.emit(fix(north: 600))
+        emit(north: 600, 600)
         
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
@@ -129,7 +179,7 @@ final class GeofenceListenerTests: XCTestCase {
         tick(true)
         tick(false)
         tick(true)
-        monitor.emit(fix(north: 600))
+        emit(north: 600, 600)
         
         let triggers = await finish(stream)
         XCTAssertEqual(triggers, [])
@@ -149,7 +199,7 @@ final class GeofenceListenerTests: XCTestCase {
         for status: CLAuthorizationStatus in [.denied, .restricted, .notDetermined] {
             let monitor = MockLocationMonitor()
             monitor.authorizationStatus = status
-            let listener = GeofenceListener(logger: LogMock(), lockDetector: detector, monitor: monitor, now: { Date() })
+            let listener = GeofenceListener(logger: LogMock(), lockDetector: detector, monitor: monitor, now: { Date() }, threshold: 100)
             
             _ = listener.start()
             
@@ -157,13 +207,6 @@ final class GeofenceListenerTests: XCTestCase {
             XCTAssertEqual(monitor.startCount, 0, "status \(status.rawValue)")
             listener.stop()
         }
-    }
-    
-    func testUnavailableSignificantChangesDoNotMonitor() {
-        monitor.isSignificantChangeAvailable = false
-        _ = sut.start()
-        XCTAssertFalse(sut.isRunning)
-        XCTAssertEqual(monitor.startCount, 0)
     }
     
     func testLateGrantStartsAndRevokeStopsMonitoring() {
@@ -208,13 +251,49 @@ final class GeofenceListenerTests: XCTestCase {
         let now = clock.value
         XCTAssertTrue(GeofenceRule.isUsable(fix(north: 0), now: now))
         XCTAssertFalse(GeofenceRule.isUsable(fix(north: 0, accuracy: -1), now: now))
-        XCTAssertFalse(GeofenceRule.isUsable(fix(north: 0, accuracy: 1500), now: now))
+        XCTAssertFalse(GeofenceRule.isUsable(fix(north: 0, accuracy: 101), now: now))
         XCTAssertFalse(GeofenceRule.isUsable(fix(north: 0, age: 121), now: now))
     }
     
-    func testRuleSubtractsWorstAccuracy() {
-        XCTAssertTrue(GeofenceRule.hasMoved(from: fix(north: 0), to: fix(north: 600)))
-        XCTAssertFalse(GeofenceRule.hasMoved(from: fix(north: 0, accuracy: 150), to: fix(north: 600)))
+    func testRuleComparesTheRawDistance() {
+        let start = fix(north: 0, accuracy: 90)
+        let end = fix(north: 50, accuracy: 90)
+        let distance = end.distance(from: start)
+        
+        XCTAssertTrue(GeofenceRule.hasMoved(from: start, to: end, threshold: distance))
+        XCTAssertFalse(GeofenceRule.hasMoved(from: start, to: end, threshold: distance + 0.1))
+    }
+    
+    func testBaselineWeightsAccurateFixesMore() throws {
+        let fixes = [fix(north: 100, accuracy: 100), fix(north: 0, accuracy: 10)]
+        
+        let baseline = try XCTUnwrap(GeofenceRule.baseline(from: fixes, now: clock.value))
+        
+        XCTAssertEqual(baseline.distance(from: fix(north: 0)), 1, accuracy: 0.1)
+    }
+    
+    func testBaselineSkipsFixesOutsideTheWindow() throws {
+        let fixes = [fix(north: 500, age: 61), fix(north: 0, age: 2), fix(north: 10, age: 1)]
+        
+        let baseline = try XCTUnwrap(GeofenceRule.baseline(from: fixes, now: clock.value))
+        
+        XCTAssertEqual(baseline.distance(from: fix(north: 5)), 0, accuracy: 0.1)
+    }
+    
+    func testBaselineFallsBackToTheNewestFix() {
+        let old = fix(north: 0, age: 100)
+        XCTAssertEqual(GeofenceRule.baseline(from: [old], now: clock.value), old)
+        XCTAssertNil(GeofenceRule.baseline(from: [], now: clock.value))
+    }
+    
+    func testBaselineAveragesAcrossThe180Meridian() throws {
+        let fixes = [CLLocation(latitude: 0, longitude: 179.9999), CLLocation(latitude: 0, longitude: -179.9999)].map {
+            CLLocation(coordinate: $0.coordinate, altitude: 0, horizontalAccuracy: 10, verticalAccuracy: -1, timestamp: clock.value)
+        }
+        
+        let baseline = try XCTUnwrap(GeofenceRule.baseline(from: fixes, now: clock.value))
+        
+        XCTAssertEqual(abs(baseline.coordinate.longitude), 180, accuracy: 0.00001)
     }
 }
 

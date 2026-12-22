@@ -13,7 +13,7 @@ groups = {
                             authSettings=dict(biometrics=False, watch=False, devicePassword=False)),
     "TriggerSettings": dict(isUseSnapshotOnWakeUp=True, isUseSnapshotOnLogin=True, isUseSnapshotOnWrongPassword=False,
                             isUseSnapshotOnSwitchToBatteryPower=False, isUseSnapshotOnUSBMount=True,
-                            isUseSnapshotOnDisplayAttach=True, isUseSnapshotOnLocationChange=True,
+                            isUseSnapshotOnDisplayAttach=True, isUseSnapshotOnLocationChange=True, locationChangeDistance=25,
                             isUseSnapshotOnLockedInput=True, lockedInputDelay=5),
     "SyncSettings": dict(isSaveSnapshotToDisk=False, isSendNotificationToMail=False, mailRecipient="",
                          isICloudSyncEnable=True, isDropboxEnable=False, dropboxName="",

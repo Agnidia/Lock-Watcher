@@ -211,6 +211,19 @@ final class TriggerSettingsTests: XCTestCase {
         XCTAssertFalse(decoded.isUseSnapshotOnLocationChange)
         XCTAssertFalse(decoded.isUseSnapshotOnLockedInput)
         XCTAssertEqual(decoded.lockedInputDelay, 10)
+        XCTAssertEqual(decoded.locationChangeDistance, 25)
+    }
+    
+    func testLocationChangeDistanceDefaultsTo25() {
+        XCTAssertEqual(TriggerSettings().locationChangeDistance, 25)
+        XCTAssertEqual(TriggerSettings.locationChangeDistanceRange, 1 ... 200)
+    }
+    
+    func testStoredLocationChangeDistanceIsClampedIntoRange() throws {
+        for (stored, expected) in [(0, 1), (500, 200), (60, 60)] {
+            let decoded = try JSONDecoder().decode(TriggerSettings.self, from: Data(#"{"locationChangeDistance":\#(stored)}"#.utf8))
+            XCTAssertEqual(decoded.locationChangeDistance, expected)
+        }
     }
     
     func testLockedInputDelayDefaultsToTen() {
@@ -242,6 +255,7 @@ final class TriggerSettingsTests: XCTestCase {
         var original = TriggerSettings()
         original.isUseSnapshotOnDisplayAttach = true
         original.isUseSnapshotOnLocationChange = true
+        original.locationChangeDistance = 60
         original.isUseSnapshotOnLockedInput = true
         
         let decoded = try JSONDecoder().decode(TriggerSettings.self, from: JSONEncoder().encode(original))

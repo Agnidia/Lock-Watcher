@@ -91,9 +91,32 @@ struct UseSnapshotOnDisplayAttachView: View {
     }
 }
 
-/// A toggle for taking a snapshot when the Mac moves while locked.
+/// The value text and stepper at the trailing edge of a tuning row.
+struct TuningStepper: View {
+    let text: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    
+    var body: some View {
+        HStack(spacing: DesignSystem.Spacing.sm) {
+            Text(text)
+                .monospacedDigit()
+                .foregroundStyle(DesignSystem.Colors.secondaryText)
+            Stepper(value: $value, in: range) {
+                EmptyView()
+            }
+            .labelsHidden()
+        }
+    }
+}
+
+/// A toggle for taking a snapshot when the Mac moves while locked, and the distance row under it.
+/// Two form rows, so the caller attaches modifiers to a row, not to the pair.
+@MainActor
 struct UseSnapshotOnLocationChangeView: View {
     @Binding var isUseSnapshotOnLocationChange: Bool
+    @Binding var locationChangeDistance: Int
+    @State private var isDistanceInfoShown = false
     
     var body: some View {
         Toggle(isOn: $isUseSnapshotOnLocationChange) {
@@ -103,6 +126,62 @@ struct UseSnapshotOnLocationChangeView: View {
         .accessibilityIdentifier(AccessibilityID.Settings.locationChangeToggle)
         .accessibilityLabel(AccessibilityLabel.Settings.snapshotOnLocationChange)
         .accessibilityHint(AccessibilityHint.Settings.toggleHint)
+        
+        let distanceValue = String(format: NSLocalizedString("LocationChangeDistanceValue %d", comment: "Distance in meters"), locationChangeDistance)
+        LabeledContent {
+            HStack(spacing: DesignSystem.Spacing.sm) {
+                TuningStepper(text: distanceValue, value: $locationChangeDistance, range: TriggerSettings.locationChangeDistanceRange)
+                    .disabled(!isUseSnapshotOnLocationChange)
+                    .accessibilityIdentifier(AccessibilityID.Settings.locationChangeDistanceStepper)
+                    .accessibilityLabel(AccessibilityLabel.Settings.locationChangeDistance)
+                    .accessibilityValue(distanceValue)
+                // Stays enabled with the trigger off, so the ranges can be read before turning it on.
+                Button {
+                    isDistanceInfoShown.toggle()
+                } label: {
+                    Image(systemName: "info.circle")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier(AccessibilityID.Settings.locationChangeDistanceInfoButton)
+                .accessibilityLabel(AccessibilityLabel.Settings.locationChangeDistanceInfo)
+                .popover(isPresented: $isDistanceInfoShown, arrowEdge: .trailing) {
+                    LocationChangeDistanceInfoView()
+                }
+            }
+        } label: {
+            Text("LocationChangeDistance")
+        }
+    }
+}
+
+/// Explains what each distance range detects and how often it misfires.
+struct LocationChangeDistanceInfoView: View {
+    private static let ranges: [(title: LocalizedStringKey, detail: LocalizedStringKey)] = [
+        ("LocationDistanceRange1", "LocationDistanceRange1Info"),
+        ("LocationDistanceRange2", "LocationDistanceRange2Info"),
+        ("LocationDistanceRange3", "LocationDistanceRange3Info"),
+        ("LocationDistanceRange4", "LocationDistanceRange4Info"),
+    ]
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignSystem.Spacing.md) {
+            Text("LocationDistanceInfoTitle")
+                .font(.headline)
+            ForEach(Self.ranges.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: DesignSystem.Spacing.xs) {
+                    Text(Self.ranges[index].title)
+                        .fontWeight(.semibold)
+                    Text(Self.ranges[index].detail)
+                        .foregroundStyle(DesignSystem.Colors.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        // The popover inherits trailing alignment from the form row that presents it.
+        .multilineTextAlignment(.leading)
+        .padding(DesignSystem.Spacing.lg)
+        .frame(width: 320, alignment: .leading)
     }
 }
 
@@ -124,14 +203,7 @@ struct UseSnapshotOnLockedInputView: View {
         
         let delayValue = PluralLocalization.string("AccessibilityLockedInputDelayValue %d", count: lockedInputDelay)
         LabeledContent(AccessibilityLabel.Settings.lockedInputDelay) {
-            HStack(spacing: DesignSystem.Spacing.sm) {
-                Text(delayValue)
-                    .foregroundStyle(DesignSystem.Colors.secondaryText)
-                Stepper(value: $lockedInputDelay, in: TriggerSettings.lockedInputDelayRange) {
-                    EmptyView()
-                }
-                .labelsHidden()
-            }
+            TuningStepper(text: delayValue, value: $lockedInputDelay, range: TriggerSettings.lockedInputDelayRange)
         }
         .disabled(!isUseSnapshotOnLockedInput)
         .accessibilityIdentifier(AccessibilityID.Settings.lockedInputDelayStepper)
@@ -148,6 +220,7 @@ struct UseSnapshotOnLockedInputView: View {
         @Previewable @State var onUSB = false
         @Previewable @State var onDisplayAttach = true
         @Previewable @State var onLocationChange = false
+        @Previewable @State var locationChangeDistance = 25
         @Previewable @State var onLockedInput = true
         @Previewable @State var lockedInputDelay = 3
         
@@ -159,7 +232,7 @@ struct UseSnapshotOnLockedInputView: View {
                 UseSnapshotOnSwitchToBatteryPowerView(isUseSnapshotOnSwitchToBatteryPower: $onBattery)
                 UseSnapshotOnUSBMountView(isUseSnapshotOnUSBMount: $onUSB)
                 UseSnapshotOnDisplayAttachView(isUseSnapshotOnDisplayAttach: $onDisplayAttach)
-                UseSnapshotOnLocationChangeView(isUseSnapshotOnLocationChange: $onLocationChange)
+                UseSnapshotOnLocationChangeView(isUseSnapshotOnLocationChange: $onLocationChange, locationChangeDistance: $locationChangeDistance)
                 UseSnapshotOnLockedInputView(isUseSnapshotOnLockedInput: $onLockedInput, lockedInputDelay: $lockedInputDelay)
             }
         }
